@@ -14,6 +14,13 @@ jobs:
     defaults:
       run:
         working-directory: apps/api
+    env:
+      NODE_ENV: test
+      DATABASE_URL: file:./dev.db
+      JWT_SECRET: ci-test-jwt-secret-key-at-least-32-chars
+      SIGNED_URL_SECRET: ci-test-signed-url-secret
+      DEV_OTP_BYPASS_CODE: "123456"
+      OTP_RESEND_COOLDOWN_SECONDS: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,7 +28,7 @@ jobs:
           node-version: "22"
       - run: npm install
       - run: npx prisma generate
-      - run: npx prisma db push
+      - run: npx prisma db push --skip-generate
       - run: npx tsx prisma/seed.ts
       - run: npm test
 
@@ -38,11 +45,11 @@ jobs:
         with:
           flutter-version: "3.27.0"
           channel: "stable"
-      - name: Initialize Android platform files if missing
+      - name: Initialize Android platform & build APK
         working-directory: apps/mobile
         run: |
           if [ ! -d "android" ]; then
-            flutter create . --platforms=android
+            flutter create . --platforms=android --org eg.sterzo.automobili
           fi
           flutter pub get
           flutter test
