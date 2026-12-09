@@ -11,12 +11,26 @@ permissions:
 jobs:
   api-tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: sterzo
+          POSTGRES_PASSWORD: sterzo_ci_password
+          POSTGRES_DB: sterzo_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: apps/api
     env:
       NODE_ENV: test
-      DATABASE_URL: file:./dev.db
+      DATABASE_URL: postgresql://sterzo:sterzo_ci_password@localhost:5432/sterzo_test?schema=public
       JWT_SECRET: ci-test-jwt-secret-key-at-least-32-chars
       SIGNED_URL_SECRET: ci-test-signed-url-secret
       DEV_OTP_BYPASS_CODE: "123456"
