@@ -1,0 +1,17 @@
+{
+  "projects": {
+    "default": "srezro-app"
+  },
+  "targets": {
+    "srezro-app": {
+      "hosting": {
+        "admin": [
+          "srezro-app"
+        ],
+        "partner": [
+          "srezro-app-partner"
+        ]
+      }
+    }
+  }
+}
