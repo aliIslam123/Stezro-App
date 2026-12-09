@@ -1,0 +1,213 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STERZO AUTOMOBILI — Add to Logbook</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'champagne': '#D8B677',
+        'champagne-light': '#B9A487',
+        'pulse-teal': '#26E3D1',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-text': '#F87171',
+        'light-primary': '#8A6B3F',
+        'light-on-primary': '#FFFFFF',
+        'light-pulse': '#166E67',
+        'light-on-pulse': '#FFFFFF',
+        'light-surface': '#F7F5F0',
+        'light-on-surface': '#141A1C',
+        'light-surface-secondary': '#EFECE4',
+        'light-on-surface-secondary': '#4F5451',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#141A1C',
+        'light-outline': '#D4CFC4',
+        'dark-primary': '#D8B677',
+        'dark-on-primary': '#0A0B0C',
+        'dark-pulse': '#26E3D1',
+        'dark-on-pulse': '#0A0B0C',
+        'dark-surface': '#0A0B0C',
+        'dark-on-surface': '#F4F5F2',
+        'dark-surface-secondary': '#0F1A1D',
+        'dark-on-surface-secondary': '#B9A487',
+        'dark-surface-card': '#171A1D',
+        'dark-on-surface-card': '#F4F5F2',
+        'dark-outline': '#2B3236',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Bodoni Moda"', 'sans-serif'],
+        'headline': ['"Raleway"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600&amp;family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Raleway:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto flex flex-col justify-between bg-light-surface dark:bg-dark-surface border-x border-light-outline dark:border-dark-outline" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Contextual Header (Task Flow: Back button, no root tabs) -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md border-b border-light-outline dark:border-dark-outline flex items-center justify-between">
+      <a href="../customer-logbook/LogbookHome.html" aria-label="Back to Logbook" class="inline-flex items-center gap-1 text-light-on-surface dark:text-dark-on-surface">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Logbook</span>
+      </a>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">STZ-000023</span>
+    </header>
+
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">ADD TO LOGBOOK · NEW RECORD</span>
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg">Submit Ownership Record</h1>
+      </div>
+
+      <!-- Form -->
+      <form class="flex flex-col gap-gutter-md">
+        <label class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">1. Record Type</span>
+          <select class="px-gutter-md py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline focus:border-champagne focus:ring-0 text-body-md">
+            <option>Oil Service</option>
+            <option>Maintenance</option>
+            <option>Battery Replacement</option>
+            <option>Tyres</option>
+            <option>Repairs</option>
+            <option>Modifications</option>
+            <option>Detailing</option>
+            <option>Inspection</option>
+            <option>Mileage Update</option>
+            <option>Uploaded Invoice</option>
+          </select>
+        </label>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">2. Service Date</span>
+            <input type="date" value="2026-12-08" class="px-3 py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-mono text-mono-sm">
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">3. Mileage (km)</span>
+            <input type="number" value="18350" class="px-3 py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-mono text-mono-sm tabular-nums">
+          </label>
+        </div>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">4. Service Provider</span>
+          <input type="text" value="Bavarian Auto Care — Sheikh Zayed" class="px-gutter-md py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-body-md">
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">5. Notes</span>
+          <textarea rows="2" placeholder="0W-30 OEM synthetic oil &amp; filter replacement..." class="px-gutter-md py-2.5 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-body-md"></textarea>
+        </label>
+
+        <!-- Upload Invoice / Supporting Photos -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">6. Invoice or Supporting Photos</span>
+          <div class="p-gutter-md rounded-md border border-dashed border-champagne/50 bg-light-surface-card dark:bg-dark-surface-card flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-light-primary dark:text-dark-primary">receipt_long</span>
+              <div>
+                <p class="font-title text-body-md font-semibold">INV-2026-8841.jpg</p>
+                <p class="font-mono text-mono-sm text-light-pulse dark:text-dark-pulse">Uploaded · Ready for Admin Review</p>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-light-pulse dark:text-dark-pulse">check_circle</span>
+          </div>
+        </div>
+      </form>
+
+      <!-- Status Lifecycle Legend -->
+      <section class="p-gutter-md rounded-md bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm uppercase text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Verification Lifecycle</span>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          Submitted records enter <strong>Under Review</strong>. Loyalty points are credited only after Admin marks the invoice <strong>Verified</strong>.
+        </p>
+      </section>
+    </main>
+
+    <footer class="px-page-margin py-gutter-md border-t border-light-outline dark:border-dark-outline flex items-center gap-gutter-sm">
+      <button type="button" onclick="alert(&#39;Saved as Draft&#39;)" class="px-gutter-md py-3.5 rounded border border-light-outline dark:border-dark-outline">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Save Draft</span>
+      </button>
+      <button type="button" onclick="document.getElementById(&#39;submit-modal&#39;).showModal()" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="flex-1 py-3.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Submit Record</span>
+      </button>
+    </footer>
+
+    <dialog id="submit-modal" class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline p-gutter-lg max-w-[340px] w-full text-light-on-surface dark:text-dark-on-surface">
+      <div class="flex items-center gap-gutter-sm text-light-pulse dark:text-dark-pulse mb-gutter-sm">
+        <span class="material-symbols-outlined">schedule</span>
+        <h2 class="font-title text-title-lg">Submitted · Under Review</h2>
+      </div>
+      <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-gutter-lg">
+        Your record has been queued for Sterzo Admin verification. You will be notified once it is verified and any eligible loyalty points are credited.
+      </p>
+      <a href="../customer-logbook/LogbookHome.html" class="block w-full text-center py-3 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Return to Logbook</a>
+    </dialog>
+  </div>
+
+
+</body></html>

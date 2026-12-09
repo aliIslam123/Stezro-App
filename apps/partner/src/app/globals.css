@@ -1,0 +1,12 @@
+@import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Raleway:wght@400;500;600;700&family=Source+Code+Pro:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Raleway', 'IBM Plex Sans Arabic', sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+}

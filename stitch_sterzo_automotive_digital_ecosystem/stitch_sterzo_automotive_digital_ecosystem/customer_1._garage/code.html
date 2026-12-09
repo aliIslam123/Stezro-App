@@ -1,0 +1,317 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STERZO AUTOMOBILI — 1. Garage</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'champagne': '#D8B677',
+        'champagne-light': '#B9A487',
+        'pulse-teal': '#26E3D1',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-text': '#F87171',
+        'light-primary': '#8A6B3F',
+        'light-on-primary': '#FFFFFF',
+        'light-pulse': '#166E67',
+        'light-on-pulse': '#FFFFFF',
+        'light-surface': '#F7F5F0',
+        'light-on-surface': '#141A1C',
+        'light-surface-secondary': '#EFECE4',
+        'light-on-surface-secondary': '#4F5451',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#141A1C',
+        'light-outline': '#D4CFC4',
+        'dark-primary': '#D8B677',
+        'dark-on-primary': '#0A0B0C',
+        'dark-pulse': '#26E3D1',
+        'dark-on-pulse': '#0A0B0C',
+        'dark-surface': '#0A0B0C',
+        'dark-on-surface': '#F4F5F2',
+        'dark-surface-secondary': '#0F1A1D',
+        'dark-on-surface-secondary': '#B9A487',
+        'dark-surface-card': '#171A1D',
+        'dark-on-surface-card': '#F4F5F2',
+        'dark-outline': '#2B3236',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Bodoni Moda"', 'sans-serif'],
+        'headline': ['"Raleway"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600&amp;family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Raleway:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto flex flex-col bg-light-surface dark:bg-dark-surface border-x border-light-outline dark:border-dark-outline pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Header -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-sm flex items-center justify-between">
+      <div>
+        <span class="font-display text-title-md tracking-widest text-champagne">STERZO</span>
+        <span class="block font-label text-label-sm tracking-widest text-light-on-surface-secondary dark:text-dark-on-surface-secondary">AUTOMOBILI</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" aria-label="Notifications" class="relative w-9 h-9 rounded-full bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md">notifications</span>
+          <span class="absolute top-1.5 right-2 w-2 h-2 rounded-full bg-pulse-teal"></span>
+        </button>
+        <a href="../customer-loyalty-profile/LoyaltyAndProfile.html" aria-label="Profile" class="w-9 h-9 rounded-full bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex items-center justify-center">
+          <span class="material-symbols-outlined text-title-md">person</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-page-margin flex flex-col gap-gutter-md">
+
+      <!-- Owner Identity & Multi-Vehicle Selector -->
+      <section class="flex items-start justify-between gap-gutter-sm pt-gutter-xs">
+        <div class="flex flex-col gap-0.5">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tracking-widest text-light-primary dark:text-dark-primary uppercase">MOHAMED SHERIF</span>
+          <div class="flex items-baseline gap-gutter-sm">
+            <h1 id="veh-name" data-design-text-token="headline-lg" class="font-headline text-headline-lg">BMW M340i</h1>
+            <span id="veh-year" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">2024</span>
+          </div>
+        </div>
+        <button type="button" onclick="toggleVehicle()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm">1/2</span>
+          <span class="material-symbols-outlined text-body-lg">swap_horiz</span>
+        </button>
+      </section>
+
+      <!-- Verified Status Pill -->
+      <div>
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-card dark:bg-dark-surface-card border border-light-pulse/40 dark:border-dark-pulse/40 text-light-pulse dark:text-dark-pulse">
+          <span class="material-symbols-outlined text-body-md">check_circle</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm tracking-wider uppercase">Everything is in order</span>
+        </span>
+      </div>
+
+      <!-- Interactive Media Carousel (Photos + Muted Video) -->
+      <section aria-label="Vehicle media carousel" class="flex flex-col gap-gutter-sm">
+        <div class="relative rounded-lg overflow-hidden border border-light-outline dark:border-dark-outline bg-dark-surface-card">
+          <img id="carousel-img" src="https://lh3.googleusercontent.com/aida/ALJJyrDvtZFXzbBzdODFXtQB4wXNhUV1bDNukDj5nh8jwmwUanqQXn0B8QuGzVXjXHMEHH-Z2oif2tLdhgLvWruD2OlPlefLUXgqhaVvCtqAhDkwaH-4UkUEmp6C2P1xmAMLtPkoMpOfXi3manbdQZtfFfpsXdXBXHrXxGCMhKMjcbco5jJMF-p9MQJjSN0bMk2ecm7S_tTqAa8FiKGHSoOlXQUeYzYQAd_kJOKR51EtHxutimZcp9wH4kChma3TbLAe" alt="BMW M340i exterior studio view" class="w-full h-52 object-cover">
+
+          <!-- Media Type & Video Controls Overlay -->
+          <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between">
+            <span id="media-tag" class="px-2.5 py-1 rounded-full bg-dark-surface/80 border border-dark-outline text-dark-on-surface font-mono text-mono-sm">EXTERIOR · 01</span>
+            <div class="flex items-center gap-1.5">
+              <button id="video-mute-btn" type="button" onclick="toggleMute()" class="hidden w-8 h-8 rounded-full bg-dark-surface/80 border border-dark-outline text-dark-on-surface flex items-center justify-center" aria-label="Toggle mute">
+                <span id="mute-icon" class="material-symbols-outlined text-body-lg">volume_off</span>
+              </button>
+              <button type="button" onclick="openFullscreen()" class="w-8 h-8 rounded-full bg-dark-surface/80 border border-dark-outline text-dark-on-surface flex items-center justify-center" aria-label="View full screen">
+                <span class="material-symbols-outlined text-body-lg">fullscreen</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Left / Right Carousel Triggers -->
+          <button type="button" onclick="prevMedia()" aria-label="Previous media" class="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-dark-surface/70 text-dark-on-surface flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md">chevron_left</span>
+          </button>
+          <button type="button" onclick="nextMedia()" aria-label="Next media" class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-dark-surface/70 text-dark-on-surface flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md">chevron_right</span>
+          </button>
+        </div>
+
+        <!-- Pagination Dots -->
+        <div class="flex items-center justify-center gap-1.5">
+          <button type="button" onclick="setMedia(0)" id="m-dot-0" aria-label="Exterior 1" class="w-5 h-1.5 rounded-full bg-champagne"></button>
+          <button type="button" onclick="setMedia(1)" id="m-dot-1" aria-label="Interior" class="w-1.5 h-1.5 rounded-full bg-light-outline dark:bg-dark-outline"></button>
+          <button type="button" onclick="setMedia(2)" id="m-dot-2" aria-label="Vehicle Film" class="w-1.5 h-1.5 rounded-full bg-light-outline dark:bg-dark-outline"></button>
+          <button type="button" onclick="setMedia(3)" id="m-dot-3" aria-label="Rear Detail" class="w-1.5 h-1.5 rounded-full bg-light-outline dark:bg-dark-outline"></button>
+        </div>
+      </section>
+
+      <!-- Next Relevant Event (Single Primary Event Only) -->
+      <section aria-label="Next relevant event">
+        <a href="../customer-pulse/PulseHome.html" class="block p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne transition-colors">
+          <div class="flex items-center justify-between mb-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm tracking-wider text-light-on-surface-secondary dark:text-dark-on-surface-secondary uppercase">Next Relevant Event</span>
+            <span class="material-symbols-outlined text-light-on-surface-secondary dark:text-dark-on-surface-secondary">chevron_right</span>
+          </div>
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline flex items-center justify-center text-light-primary dark:text-dark-primary">
+              <span class="material-symbols-outlined">oil_barrel</span>
+            </div>
+            <div>
+              <h2 data-design-text-token="title-md" class="font-title text-title-md">Oil Service</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">in 1,650 km · Est. in 29 days</p>
+            </div>
+          </div>
+        </a>
+      </section>
+
+      <!-- 4 Quick Access Cards -->
+      <section aria-label="Quick access" class="grid grid-cols-2 gap-gutter-sm">
+        <a href="../customer-logbook/LogbookHome.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex flex-col gap-gutter-sm transition-colors">
+          <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-headline-md">menu_book</span>
+          <div>
+            <h3 data-design-text-token="title-md" class="font-title text-title-md">Logbook</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Your record.</p>
+          </div>
+        </a>
+        <a href="../customer-pulse/PulseHome.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex flex-col gap-gutter-sm transition-colors">
+          <span class="material-symbols-outlined text-light-pulse dark:text-dark-pulse text-headline-md">vital_signs</span>
+          <div>
+            <h3 data-design-text-token="title-md" class="font-title text-title-md">Pulse</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Stay ahead.</p>
+          </div>
+        </a>
+        <a href="../customer-pulse/PulseHome.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex flex-col gap-gutter-sm transition-colors">
+          <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-headline-md">verified_user</span>
+          <div>
+            <h3 data-design-text-token="title-md" class="font-title text-title-md">Coverage</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">You&#39;re covered.</p>
+          </div>
+        </a>
+        <a href="../customer-access/AccessHome.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex flex-col gap-gutter-sm transition-colors">
+          <span class="material-symbols-outlined text-light-primary dark:text-dark-primary text-headline-md">key</span>
+          <div>
+            <h3 data-design-text-token="title-md" class="font-title text-title-md">Access</h3>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">We move.</p>
+          </div>
+        </a>
+      </section>
+
+    </main>
+
+    <!-- Persistent Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-secondary dark:bg-dark-surface-secondary border-t border-light-outline dark:border-dark-outline px-2 py-2 grid grid-cols-5 z-20">
+      <a href="../customer-garage/GarageHome.html" class="flex flex-col items-center gap-0.5 text-light-primary dark:text-dark-primary">
+        <span class="material-symbols-outlined" style="font-variation-settings: &#39;FILL&#39; 1;">garage_home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Garage</span>
+      </a>
+      <a href="../customer-logbook/LogbookHome.html" class="flex flex-col items-center gap-0.5 text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined">menu_book</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Logbook</span>
+      </a>
+      <a href="../customer-pulse/PulseHome.html" class="flex flex-col items-center gap-0.5 text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined">vital_signs</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Pulse</span>
+      </a>
+      <a href="../customer-access/AccessHome.html" class="flex flex-col items-center gap-0.5 text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined">key</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Access</span>
+      </a>
+      <a href="../customer-loyalty-profile/LoyaltyAndProfile.html" class="flex flex-col items-center gap-0.5 text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profile</span>
+      </a>
+    </nav>
+
+    <!-- Fullscreen Media Dialog -->
+    <dialog id="media-modal" class="rounded-lg bg-dark-surface border border-dark-outline p-0 max-w-[360px] w-full text-dark-on-surface">
+      <div class="p-gutter-md flex items-center justify-between border-b border-dark-outline">
+        <span class="font-mono text-mono-sm text-champagne">BMW M340i · STUDIO GALLERY</span>
+        <button type="button" onclick="document.getElementById(&#39;media-modal&#39;).close()" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <img id="modal-img" src="https://lh3.googleusercontent.com/aida/ALJJyrDvtZFXzbBzdODFXtQB4wXNhUV1bDNukDj5nh8jwmwUanqQXn0B8QuGzVXjXHMEHH-Z2oif2tLdhgLvWruD2OlPlefLUXgqhaVvCtqAhDkwaH-4UkUEmp6C2P1xmAMLtPkoMpOfXi3manbdQZtfFfpsXdXBXHrXxGCMhKMjcbco5jJMF-p9MQJjSN0bMk2ecm7S_tTqAa8FiKGHSoOlXQUeYzYQAd_kJOKR51EtHxutimZcp9wH4kChma3TbLAe" alt="Vehicle detail" class="w-full h-64 object-cover">
+    </dialog>
+
+  </div>
+
+  <script data-stitch-original-script="edcca2a5dbc71edd===../../images/bmw_m340i_garage_hero.jpg|||bbe1082f90be54b9===../../images/bmw_m340i_interior.jpg|||742a42a02f021563===../../images/onboarding_showroom.jpg|||2172c2e866303a3b===../../images/bmw_m340i_rear_detail.jpg|||edcca2a5dbc71edd===../../images/bmw_m340i_garage_hero.jpg|||2a13a049a3ac3e9e===../../images/skoda_octavia_hero.jpg">
+    const media = [
+      { src: 'https://lh3.googleusercontent.com/aida/ALJJyrDvtZFXzbBzdODFXtQB4wXNhUV1bDNukDj5nh8jwmwUanqQXn0B8QuGzVXjXHMEHH-Z2oif2tLdhgLvWruD2OlPlefLUXgqhaVvCtqAhDkwaH-4UkUEmp6C2P1xmAMLtPkoMpOfXi3manbdQZtfFfpsXdXBXHrXxGCMhKMjcbco5jJMF-p9MQJjSN0bMk2ecm7S_tTqAa8FiKGHSoOlXQUeYzYQAd_kJOKR51EtHxutimZcp9wH4kChma3TbLAe', tag: 'EXTERIOR · 01', video: false },
+      { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBqLWWuAtWN4-Ib7Flkyulkt2A7auhFgjBbQDnFrmihoA8IMnPSe1AwSbySrpS7YCvvHQupRIljb7L_KbzIqh2eUuVvmDtggfdqZUK1hkXqhPvVYLnag28UB15n5-PWAu3LvrSeevZ2eSlrkyA_EBvHOfQ49Vzb2MXELa1B1zvNP5AUlzMWkYMn01qkfOEkmKbNmFj53xl6vdp1O0BcwAq2BqCz4vlYpWzCM6SnCTB5qvgjmjbjRI5A0IQh7g', tag: 'INTERIOR · 02', video: false },
+      { src: 'https://lh3.googleusercontent.com/aida/ALJJyrBIyBLLiGVaMqwKh_w8XTVwsWQZ5GJm7hOUqbrV6BnfDao6YuTxcGTJxcdMqB44SSZV5S7qGCGW5gETrcPGaZ0HdVvyVnJRdoi-Ed7ZMBB_BNtDVCI3914wVVBHScza24NJfeQNZSy_tyscthzhbqh6styV3CmLc-FwsD3TAB9W_l0ZGURI0Drch8vf4LLD94lfj22HBK9C-skh-57pKBlYC8ga0AR2LfJmUCZRe1Z-VuVsOMqx02ZKZz_raXw', tag: 'SHORT FILM · MUTED', video: true },
+      { src: 'https://lh3.googleusercontent.com/aida/ALJJyrAB5PXujIQiXDcBoSBR6LaB8H3RpKw495plgDUxTPOJr82S3Q6NybO54b2lmaJyNdX5WmbrNG8ZVM8UoSPWnF9BBHGBemmR7Ax4u256SPetqC0ljkZZxxThs-p6kzTEDLVRs-giK8qfD09tmaLDYRmqo0FRuGVC_Wx4Rio_dr3zaqt4_h8eBZJy45tFfTo_edSKFNf2HCJMjUQNT_OFhcQxzQEQVc1aaPlxJtFUgmDvlpPVQhGvIZTdHrwyiWF86Q', tag: 'DETAIL · 04', video: false }
+    ];
+    let mIdx = 0;
+    let muted = true;
+    let vehIdx = 0;
+
+    function setMedia(i) {
+      mIdx = i;
+      const m = media[i];
+      document.getElementById('carousel-img').src = m.src;
+      document.getElementById('modal-img').src = m.src;
+      document.getElementById('media-tag').textContent = m.tag;
+      document.getElementById('video-mute-btn').classList.toggle('hidden', !m.video);
+      for (let k = 0; k < 4; k++) {
+        document.getElementById('m-dot-' + k).className = k === i ? 'w-5 h-1.5 rounded-full bg-champagne' : 'w-1.5 h-1.5 rounded-full bg-light-outline dark:bg-dark-outline';
+      }
+    }
+    function nextMedia() { setMedia((mIdx + 1) % 4); }
+    function prevMedia() { setMedia((mIdx + 3) % 4); }
+    function toggleMute() {
+      muted = !muted;
+      document.getElementById('mute-icon').textContent = muted ? 'volume_off' : 'volume_up';
+    }
+    function openFullscreen() { document.getElementById('media-modal').showModal(); }
+    function toggleVehicle() {
+      vehIdx = vehIdx === 0 ? 1 : 0;
+      document.getElementById('veh-name').textContent = vehIdx === 0 ? 'BMW M340i' : 'Skoda Octavia A8';
+      document.getElementById('veh-year').textContent = vehIdx === 0 ? '2024' : '2023';
+      document.getElementById('carousel-img').src = vehIdx === 0 ? 'https://lh3.googleusercontent.com/aida/ALJJyrDvtZFXzbBzdODFXtQB4wXNhUV1bDNukDj5nh8jwmwUanqQXn0B8QuGzVXjXHMEHH-Z2oif2tLdhgLvWruD2OlPlefLUXgqhaVvCtqAhDkwaH-4UkUEmp6C2P1xmAMLtPkoMpOfXi3manbdQZtfFfpsXdXBXHrXxGCMhKMjcbco5jJMF-p9MQJjSN0bMk2ecm7S_tTqAa8FiKGHSoOlXQUeYzYQAd_kJOKR51EtHxutimZcp9wH4kChma3TbLAe' : 'https://lh3.googleusercontent.com/aida/ALJJyrAILKUQuPdCbptwqHms-aav_gXHfT-NbaDaTyY0-QI3remrxYxkb5niFEFRogeplUUjjqVq8EiTlIICcbibhgjTJEJVHTmAlrX_HqkrJFXSfN11LvI2Q0Bwm0VeZc6poPyp_UggrRiOtI1IMrA3nGFjKvQelVi_x-_CfnjJg_vh0ORTEWyQV3NkT-cP7RfTbzgM6eIzJQD_7mgnfLgGzrYf8FLP5fuVqnUY1UdYafXLcC7rTzGas9kYVf04eg';
+    }
+  </script>
+
+
+</body></html>

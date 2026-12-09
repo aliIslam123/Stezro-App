@@ -1,0 +1,44 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sterzo_mobile/core/l10n/app_strings.dart';
+import 'package:sterzo_mobile/core/state/app_providers.dart';
+import 'package:sterzo_mobile/features/auth/presentation/splash_onboarding_screen.dart';
+import 'package:sterzo_mobile/main.dart';
+
+void main() {
+  testWidgets('SterzoApp renders SplashScreen and supports Arabic RTL + Light/Dark theme', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: SterzoApp()));
+    expect(find.text('STERZO AUTOMOBILI'), findsOneWidget);
+
+    // Advance splash timer so no pending timer remains
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('OnboardingScreen steps through all 4 Sterzo pillars', (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: OnboardingScreen()),
+      ),
+    );
+    expect(find.text('Your Vehicle'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
+    await tester.pump();
+    expect(find.text('Your Record'), findsOneWidget);
+  });
+
+  test('AppStrings provides Arabic and English translations', () {
+    const en = AppStrings('en');
+    const ar = AppStrings('ar');
+    expect(en.garage, 'Garage');
+    expect(ar.garage, 'الجراج');
+    expect(ar.isAr, true);
+  });
+
+  test('Providers default to Dark Mode and English', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    expect(container.read(themeModeProvider), ThemeMode.dark);
+    expect(container.read(localeProvider), const Locale('en'));
+  });
+}

@@ -1,0 +1,12 @@
+{
+  "name": "sterzo-automobili-ecosystem",
+  "private": true,
+  "version": "1.0.0",
+  "description": "STERZO AUTOMOBILI Digital Ownership Ecosystem (API, Admin Web, Partner Web, Flutter Mobile)",
+  "scripts": {
+    "api:dev": "npm --prefix apps/api run dev",
+    "api:test": "npm --prefix apps/api test",
+    "admin:dev": "npm --prefix apps/admin run dev",
+    "partner:dev": "npm --prefix apps/partner run dev"
+  }
+}

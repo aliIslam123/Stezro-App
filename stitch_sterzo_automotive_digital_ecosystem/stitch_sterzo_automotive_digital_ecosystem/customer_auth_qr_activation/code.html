@@ -1,0 +1,282 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STERZO AUTOMOBILI — Auth &amp; QR Vehicle Activation</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'champagne': '#D8B677',
+        'champagne-light': '#B9A487',
+        'pulse-teal': '#26E3D1',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-text': '#F87171',
+        'light-primary': '#8A6B3F',
+        'light-on-primary': '#FFFFFF',
+        'light-pulse': '#166E67',
+        'light-on-pulse': '#FFFFFF',
+        'light-surface': '#F7F5F0',
+        'light-on-surface': '#141A1C',
+        'light-surface-secondary': '#EFECE4',
+        'light-on-surface-secondary': '#4F5451',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#141A1C',
+        'light-outline': '#D4CFC4',
+        'dark-primary': '#D8B677',
+        'dark-on-primary': '#0A0B0C',
+        'dark-pulse': '#26E3D1',
+        'dark-on-pulse': '#0A0B0C',
+        'dark-surface': '#0A0B0C',
+        'dark-on-surface': '#F4F5F2',
+        'dark-surface-secondary': '#0F1A1D',
+        'dark-on-surface-secondary': '#B9A487',
+        'dark-surface-card': '#171A1D',
+        'dark-on-surface-card': '#F4F5F2',
+        'dark-outline': '#2B3236',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Bodoni Moda"', 'sans-serif'],
+        'headline': ['"Raleway"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600&amp;family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Raleway:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto flex flex-col bg-light-surface dark:bg-dark-surface border-x border-light-outline dark:border-dark-outline" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md border-b border-light-outline dark:border-dark-outline flex items-center justify-between">
+      <div>
+        <span class="font-display text-title-md tracking-widest text-champagne">STERZO</span>
+        <span class="block font-label text-label-sm tracking-widest text-light-on-surface-secondary dark:text-dark-on-surface-secondary">OWNERSHIP ACCESS</span>
+      </div>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-pulse dark:text-dark-pulse">SECURE OTP</span>
+    </header>
+
+    <!-- Prototype State Switcher -->
+    <div class="px-page-margin py-gutter-sm bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-outline dark:border-dark-outline flex flex-wrap gap-1.5">
+      <button type="button" onclick="showStep(&#39;otp&#39;)" class="step-pill px-2 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm">1. OTP</button>
+      <button type="button" onclick="showStep(&#39;qr&#39;)" class="step-pill px-2 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-sm">2. QR Scan</button>
+      <button type="button" onclick="showStep(&#39;linked&#39;)" class="step-pill px-2 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-sm">3. Linked</button>
+      <button type="button" onclick="showStep(&#39;error&#39;)" class="step-pill px-2 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-sm">QR Error</button>
+    </div>
+
+    <!-- STEP 1: MOBILE + OTP -->
+    <main id="step-otp" class="flex-1 px-page-margin py-gutter-lg flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg">Verify Your Account</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-pretty">
+            Enter your registered Egyptian mobile number to receive a one-time verification code.
+          </p>
+        </div>
+
+        <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Mobile Number</span>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="px-3 py-3 rounded bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline font-mono text-mono-md">+20</span>
+            <input type="tel" inputmode="numeric" value="100 482 9310" class="flex-1 px-gutter-md py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline focus:border-champagne focus:ring-0 font-mono text-mono-md">
+          </div>
+        </label>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">6-Digit OTP Code</span>
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary tabular-nums">Resend in 00:42</span>
+          </div>
+          <div class="grid grid-cols-6 gap-gutter-sm">
+            <input type="text" maxlength="1" value="4" class="text-center py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-champagne font-mono text-title-lg">
+            <input type="text" maxlength="1" value="8" class="text-center py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-champagne font-mono text-title-lg">
+            <input type="text" maxlength="1" value="2" class="text-center py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-champagne font-mono text-title-lg">
+            <input type="text" maxlength="1" value="9" class="text-center py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-champagne font-mono text-title-lg">
+            <input type="text" maxlength="1" value="1" class="text-center py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-champagne font-mono text-title-lg">
+            <input type="text" maxlength="1" value="7" class="text-center py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-mono text-title-lg">
+          </div>
+        </div>
+      </div>
+
+      <button type="button" onclick="showStep(&#39;qr&#39;)" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full py-3.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Verify &amp; Continue</span>
+      </button>
+    </main>
+
+    <!-- STEP 2: QR CODE VEHICLE ACTIVATION -->
+    <main id="step-qr" class="hidden flex-1 px-page-margin py-gutter-lg flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg">Activate Your Vehicle</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-pretty">
+            Scan the QR code inside your physical Sterzo Vehicle Passport. Ownership is verified server-side before linking.
+          </p>
+        </div>
+
+        <!-- QR Viewfinder -->
+        <div class="relative rounded-lg border border-champagne/40 bg-dark-surface-card p-gutter-xl flex flex-col items-center justify-center gap-gutter-md min-h-[260px]">
+          <div class="w-40 h-40 rounded border-2 border-dashed border-champagne flex items-center justify-center">
+            <span class="material-symbols-outlined text-display-lg text-champagne">qr_code_scanner</span>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-secondary">Align Passport QR within frame</span>
+        </div>
+
+        <div class="p-gutter-md rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex items-start gap-gutter-sm">
+          <span class="material-symbols-outlined text-light-pulse dark:text-dark-pulse">verified_user</span>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            Scanning alone never exposes vehicle data. Your authenticated mobile number must match Sterzo ownership records.
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <button type="button" onclick="showStep(&#39;linked&#39;)" class="w-full py-3.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Simulate Verified QR Scan</span>
+        </button>
+        <button type="button" onclick="showStep(&#39;error&#39;)" class="w-full py-3 rounded border border-light-outline dark:border-dark-outline">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Need Ownership Support?</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- STEP 3: SUCCESSFUL VEHICLE LINKING -->
+    <main id="step-linked" class="hidden flex-1 px-page-margin py-gutter-lg flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-lg my-auto">
+        <div class="w-14 h-14 rounded-full bg-light-surface-card dark:bg-dark-surface-card border border-light-pulse dark:border-dark-pulse flex items-center justify-center">
+          <span class="material-symbols-outlined text-headline-md text-light-pulse dark:text-dark-pulse">check_circle</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-pulse dark:text-dark-pulse uppercase">Ownership Verified</span>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg">Vehicle Linked to Garage</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+            Welcome, Mohamed Sherif. Your vehicle record and 12 Logbook chapters are now active.
+          </p>
+        </div>
+
+        <article class="rounded-md overflow-hidden bg-light-surface-card dark:bg-dark-surface-card border border-champagne/40">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDvtZFXzbBzdODFXtQB4wXNhUV1bDNukDj5nh8jwmwUanqQXn0B8QuGzVXjXHMEHH-Z2oif2tLdhgLvWruD2OlPlefLUXgqhaVvCtqAhDkwaH-4UkUEmp6C2P1xmAMLtPkoMpOfXi3manbdQZtfFfpsXdXBXHrXxGCMhKMjcbco5jJMF-p9MQJjSN0bMk2ecm7S_tTqAa8FiKGHSoOlXQUeYzYQAd_kJOKR51EtHxutimZcp9wH4kChma3TbLAe" alt="BMW M340i 2024" class="w-full h-40 object-cover">
+          <div class="p-gutter-md flex items-center justify-between">
+            <div>
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg">BMW M340i</h2>
+              <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">2024 · STZ-000023</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-pulse dark:text-dark-pulse font-label text-label-sm">Active</span>
+          </div>
+        </article>
+      </div>
+
+      <a href="../customer-garage/GarageHome.html" class="w-full py-3.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-center">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Enter My Garage</span>
+      </a>
+    </main>
+
+    <!-- STEP 4: INVALID / USED / EXPIRED QR & SUPPORT -->
+    <main id="step-error" class="hidden flex-1 px-page-margin py-gutter-lg flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-md">
+        <div class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-error flex items-start gap-gutter-sm">
+          <span class="material-symbols-outlined text-error dark:text-error-text">error</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 data-design-text-token="title-md" class="font-title text-title-md text-error dark:text-error-text">QR Activation Unavailable</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+              This activation code is either expired, invalid, or already linked to another Sterzo account.
+            </p>
+          </div>
+        </div>
+
+        <div class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md">Request Ownership Verification</h2>
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Chassis / VIN (Last 6 digits)</span>
+            <input type="text" placeholder="e.g. K89214" class="px-gutter-md py-2.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline font-mono text-mono-md">
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Notes for Sterzo Concierge</span>
+            <textarea rows="2" placeholder="Purchased via Sterzo Select Cairo..." class="px-gutter-md py-2.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline dark:border-dark-outline text-body-md"></textarea>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-gutter-sm">
+        <button type="button" onclick="showStep(&#39;qr&#39;)" class="w-full py-3.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Submit Verification Request</span>
+        </button>
+        <button type="button" onclick="showStep(&#39;qr&#39;)" class="w-full py-3 rounded border border-light-outline dark:border-dark-outline">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Try Another QR Code</span>
+        </button>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    function showStep(id) {
+      ['otp', 'qr', 'linked', 'error'].forEach(s => {
+        document.getElementById('step-' + s).classList.toggle('hidden', s !== id);
+      });
+    }
+  </script>
+
+
+</body></html>

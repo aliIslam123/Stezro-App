@@ -1,0 +1,276 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STERZO AUTOMOBILI — 2. Sterzo Logbook</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'champagne': '#D8B677',
+        'champagne-light': '#B9A487',
+        'pulse-teal': '#26E3D1',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-text': '#F87171',
+        'light-primary': '#8A6B3F',
+        'light-on-primary': '#FFFFFF',
+        'light-pulse': '#166E67',
+        'light-on-pulse': '#FFFFFF',
+        'light-surface': '#F7F5F0',
+        'light-on-surface': '#141A1C',
+        'light-surface-secondary': '#EFECE4',
+        'light-on-surface-secondary': '#4F5451',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#141A1C',
+        'light-outline': '#D4CFC4',
+        'dark-primary': '#D8B677',
+        'dark-on-primary': '#0A0B0C',
+        'dark-pulse': '#26E3D1',
+        'dark-on-pulse': '#0A0B0C',
+        'dark-surface': '#0A0B0C',
+        'dark-on-surface': '#F4F5F2',
+        'dark-surface-secondary': '#0F1A1D',
+        'dark-on-surface-secondary': '#B9A487',
+        'dark-surface-card': '#171A1D',
+        'dark-on-surface-card': '#F4F5F2',
+        'dark-outline': '#2B3236',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Bodoni Moda"', 'sans-serif'],
+        'headline': ['"Raleway"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600&amp;family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Raleway:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto flex flex-col bg-light-surface dark:bg-dark-surface border-x border-light-outline dark:border-dark-outline pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="px-page-margin pt-gutter-lg pb-gutter-sm flex items-center justify-between">
+      <div>
+        <span class="font-display text-title-md tracking-widest text-champagne">STERZO</span>
+        <span class="block font-label text-label-sm tracking-widest text-light-on-surface-secondary dark:text-dark-on-surface-secondary">LOGBOOK</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../customer-logbook-add/LogbookAddRecord.html" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+          <span class="material-symbols-outlined text-body-lg">add</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Add Record</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="px-page-margin flex flex-col gap-gutter-md">
+
+      <!-- Digital Book Visual -->
+      <section class="rounded-lg p-gutter-lg bg-dark-surface-card border border-champagne/40 text-dark-on-surface flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between">
+          <div>
+            <span class="font-display text-title-md tracking-widest text-champagne">STERZO</span>
+            <span class="block font-label text-label-sm tracking-widest text-dark-on-surface-secondary">AUTOMOBILI</span>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-champagne">STZ-000023</span>
+        </div>
+
+        <div class="py-gutter-sm">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-dark-on-surface">BMW M340i</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-secondary">2024 · The complete digital record.</p>
+        </div>
+
+        <div class="pt-gutter-sm border-t border-dark-outline flex items-center justify-between">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-secondary">12 Chapters</span>
+          <span class="inline-flex items-center gap-1 text-dark-pulse font-label text-label-sm">
+            <span class="material-symbols-outlined text-body-md">verified</span>
+            All Verified
+          </span>
+        </div>
+      </section>
+
+      <!-- Tabs: Chapters vs Records & Timeline -->
+      <div role="tablist" aria-label="Logbook views" class="grid grid-cols-2 p-1 rounded bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline">
+        <button id="t-chapters" type="button" role="tab" aria-selected="true" onclick="setTab(&#39;chapters&#39;)" class="py-2 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-primary dark:text-dark-primary border border-light-outline dark:border-dark-outline font-label text-label-lg">12 Chapters</button>
+        <button id="t-timeline" type="button" role="tab" aria-selected="false" onclick="setTab(&#39;timeline&#39;)" class="py-2 rounded-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary font-label text-label-lg">Records &amp; Timeline</button>
+      </div>
+
+      <!-- 12 V1 Chapters -->
+      <section id="panel-chapters" class="flex flex-col gap-gutter-xs">
+        <button type="button" onclick="openChapter(&#39;01 Overview&#39;, &#39;Summary at a glance: 18,350 km verified, 4 certified service events, clean ownership chain.&#39;)" class="w-full text-left p-3.5 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex items-center justify-between">
+          <div class="flex items-center gap-gutter-md"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">01</span><div><h2 class="font-title text-title-md">Overview</h2><p class="text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Summary at a glance</p></div></div>
+          <span class="material-symbols-outlined text-light-on-surface-secondary dark:text-dark-on-surface-secondary">chevron_right</span>
+        </button>
+        <button type="button" onclick="openChapter(&#39;02 Vehicle Identity&#39;, &#39;VIN: WBA5U91040FM84920 · Sterzo ID: STZ-000023 · Mineral White Metallic · Egypt Spec.&#39;)" class="w-full text-left p-3.5 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex items-center justify-between">
+          <div class="flex items-center gap-gutter-md"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">02</span><div><h2 class="font-title text-title-md">Vehicle Identity</h2><p class="text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">VIN, build, specifications</p></div></div>
+          <span class="material-symbols-outlined text-light-on-surface-secondary dark:text-dark-on-surface-secondary">chevron_right</span>
+        </button>
+        <button type="button" onclick="openChapter(&#39;03 Vehicle Blueprint&#39;, &#39;M Sport Differential, Adaptive M Suspension, Vernasca Black Leather, 19-inch 792M wheels.&#39;)" class="w-full text-left p-3.5 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex items-center justify-between">
+          <div class="flex items-center gap-gutter-md"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">03</span><div><h2 class="font-title text-title-md">Vehicle Blueprint</h2><p class="text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Build sheet &amp; factory options</p></div></div>
+          <span class="material-symbols-outlined text-light-on-surface-secondary dark:text-dark-on-surface-secondary">chevron_right</span>
+        </button>
+        <button type="button" onclick="openChapter(&#39;04 About This Model&#39;, &#39;BMW 3 Series G20 LCI generation (2023–present), B58B30O1 3.0L TwinPower Turbo inline-6.&#39;)" class="w-full text-left p-3.5 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex items-center justify-between">
+          <div class="flex items-center gap-gutter-md"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">04</span><div><h2 class="font-title text-title-md">About This Model</h2><p class="text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Generation &amp; model context</p></div></div>
+          <span class="material-symbols-outlined text-light-on-surface-secondary dark:text-dark-on-surface-secondary">chevron_right</span>
+        </button>
+        <button type="button" onclick="openChapter(&#39;05 Engineering Highlights&#39;, &#39;374 hp / 500 Nm, 48V mild-hybrid starter-generator, 8-speed Steptronic Sport, xDrive AWD.&#39;)" class="w-full text-left p-3.5 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex items-center justify-between">
+          <div class="flex items-center gap-gutter-md"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">05</span><div><h2 class="font-title text-title-md">Engineering Highlights</h2><p class="text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Verified model characteristics</p></div></div>
+          <span class="material-symbols-outlined text-light-on-surface-secondary dark:text-dark-on-surface-secondary">chevron_right</span>
+        </button>
+        <button type="button" onclick="openChapter(&#39;06 Initial Inspection&#39;, &#39;Completed 12 May 2026 by Sterzo Inspection Partner (New Cairo). Paint depth uniform 110–125 µm.&#39;)" class="w-full text-left p-3.5 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline hover:border-champagne flex items-center justify-between">
+          <div class="flex items-center gap-gutter-md"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">06</span><div><h2 class="font-title text-title-md">Initial Inspection</h2><p class="text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Pre-delivery baseline record</p></div></div>
+          <span class="material-symbols-outlined text-light-on-surface-secondary dark:text-dark-on-surface-secondary">chevron_right</span>
+        </button>
+        <div class="grid grid-cols-2 gap-gutter-xs pt-gutter-xs">
+          <button type="button" onclick="openChapter(&#39;07 Diagnostic Baseline&#39;, &#39;Partner OBD-II &amp; battery baseline recorded at 12,400 km.&#39;)" class="p-3 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-left"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary block">07</span><span class="font-title text-body-md font-semibold">Diagnostic Baseline</span></button>
+          <button type="button" onclick="setTab(&#39;timeline&#39;)" class="p-3 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-left"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary block">08</span><span class="font-title text-body-md font-semibold">Records &amp; Timeline</span></button>
+          <button type="button" onclick="openChapter(&#39;09 Documents&#39;, &#39;4 verified PDFs: Registration, Insurance Policy, Warranty Certificate, Service Invoices.&#39;)" class="p-3 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-left"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary block">09</span><span class="font-title text-body-md font-semibold">Documents</span></button>
+          <button type="button" onclick="openChapter(&#39;10 Gallery&#39;, &#39;14 high-resolution documentation &amp; inspection photographs.&#39;)" class="p-3 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-left"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary block">10</span><span class="font-title text-body-md font-semibold">Gallery</span></button>
+          <button type="button" onclick="openChapter(&#39;11 Ownership Brief Pack&#39;, &#39;Curated M340i Egypt fuel, tyre pressure, and seasonal care brief.&#39;)" class="p-3 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-left"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary block">11</span><span class="font-title text-body-md font-semibold">Ownership Brief</span></button>
+          <button type="button" onclick="openChapter(&#39;12 Chain Record&#39;, &#39;First registered owner: Mohamed Sherif · Verified May 2024.&#39;)" class="p-3 rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline text-left"><span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary block">12</span><span class="font-title text-body-md font-semibold">Chain Record</span></button>
+        </div>
+      </section>
+
+      <!-- Records & Timeline Panel -->
+      <section id="panel-timeline" class="hidden flex flex-col gap-gutter-sm">
+        <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">12 MAY 2026 · 18,100 km</span>
+            <span class="px-2 py-0.5 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-pulse dark:text-dark-pulse font-label text-label-sm">Verified</span>
+          </div>
+          <h3 class="font-title text-title-md">Full Inspection</h3>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Sterzo Inspection Partner · New Cairo</p>
+        </article>
+
+        <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">04 FEB 2026 · 15,200 km</span>
+            <span class="px-2 py-0.5 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-primary dark:text-dark-primary font-label text-label-sm">Under Review</span>
+          </div>
+          <h3 class="font-title text-title-md">Uploaded Invoice — Oil Service</h3>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Bavarian Auto Care · Sheikh Zayed</p>
+        </article>
+
+        <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary tabular-nums">18 NOV 2025 · 12,400 km</span>
+            <span class="px-2 py-0.5 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-pulse dark:text-dark-pulse font-label text-label-sm">Verified</span>
+          </div>
+          <h3 class="font-title text-title-md">Detailing &amp; Ceramic Protection</h3>
+          <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Detail Bay Partner · Heliopolis</p>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Chapter Detail Modal -->
+    <dialog id="chapter-modal" class="rounded-lg bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline p-gutter-lg max-w-[350px] w-full text-light-on-surface dark:text-dark-on-surface">
+      <div class="flex items-start justify-between gap-gutter-sm mb-gutter-md">
+        <h2 id="ch-title" class="font-title text-title-lg text-light-primary dark:text-dark-primary">Chapter</h2>
+        <button type="button" onclick="document.getElementById(&#39;chapter-modal&#39;).close()" aria-label="Close"><span class="material-symbols-outlined">close</span></button>
+      </div>
+      <p id="ch-body" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary mb-gutter-lg"></p>
+      <button type="button" onclick="document.getElementById(&#39;chapter-modal&#39;).close()" class="w-full py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Close Chapter</button>
+    </dialog>
+
+    <!-- Persistent Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-secondary dark:bg-dark-surface-secondary border-t border-light-outline dark:border-dark-outline px-2 py-2 grid grid-cols-5 z-20">
+      <a href="../customer-garage/GarageHome.html" class="flex flex-col items-center gap-0.5 text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined">garage_home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Garage</span>
+      </a>
+      <a href="../customer-logbook/LogbookHome.html" class="flex flex-col items-center gap-0.5 text-light-primary dark:text-dark-primary">
+        <span class="material-symbols-outlined" style="font-variation-settings: &#39;FILL&#39; 1;">menu_book</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Logbook</span>
+      </a>
+      <a href="../customer-pulse/PulseHome.html" class="flex flex-col items-center gap-0.5 text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined">vital_signs</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Pulse</span>
+      </a>
+      <a href="../customer-access/AccessHome.html" class="flex flex-col items-center gap-0.5 text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined">key</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Access</span>
+      </a>
+      <a href="../customer-loyalty-profile/LoyaltyAndProfile.html" class="flex flex-col items-center gap-0.5 text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profile</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    function setTab(t) {
+      document.getElementById('panel-chapters').classList.toggle('hidden', t !== 'chapters');
+      document.getElementById('panel-timeline').classList.toggle('hidden', t !== 'timeline');
+      document.getElementById('t-chapters').className = t === 'chapters' ? 'py-2 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-primary dark:text-dark-primary border border-light-outline dark:border-dark-outline font-label text-label-lg' : 'py-2 rounded-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary font-label text-label-lg';
+      document.getElementById('t-timeline').className = t === 'timeline' ? 'py-2 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-primary dark:text-dark-primary border border-light-outline dark:border-dark-outline font-label text-label-lg' : 'py-2 rounded-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary font-label text-label-lg';
+    }
+    function openChapter(title, body) {
+      document.getElementById('ch-title').textContent = title;
+      document.getElementById('ch-body').textContent = body;
+      document.getElementById('chapter-modal').showModal();
+    }
+  </script>
+
+
+</body></html>

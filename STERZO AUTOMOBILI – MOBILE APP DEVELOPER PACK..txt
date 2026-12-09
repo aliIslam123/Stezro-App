@@ -1,0 +1,946 @@
+STERZO AUTOMOBILI — MOBILE APP DEVELOPER PACK
+
+1. PROJECT OVERVIEW
+
+Sterzo Mobile is the private ownership application for customers who already own or have collected a Sterzo vehicle.
+
+The app is not a marketplace.
+
+It is not a service-center app.
+
+It is not a diagnostics app.
+
+It is the digital ownership layer of the Sterzo ecosystem.
+
+Core experience:
+
+Your Vehicle. Your Record. Your Advantage. Your Access.
+
+Main app architecture:
+
+1. Garage
+2. Sterzo Logbook
+3. Sterzo Pulse
+4. Sterzo Access
+5. Profile
+
+⸻
+
+2. DESIGN DIRECTION
+
+Use the supplied final mobile-app reference as the approved UI direction.
+
+Do not reinterpret the design.
+
+The app should feel:
+
+Premium Automotive × Ownership System × Dark Digital Product
+
+Visual language:
+
+* Dark navy / near-black
+* Champagne accents
+* Muted teal for Pulse
+* Fine borders
+* Rounded panels
+* Controlled glow
+* Elegant automotive imagery
+* Technical but not futuristic
+* Premium but not over-designed
+
+Avoid:
+
+* Generic banking UI
+* Gaming UI
+* Excessive glassmorphism
+* Bright gradients
+* Neon effects
+* Overcrowded dashboards
+* Large decorative animations
+
+⸻
+
+3. GLOBAL APP STRUCTURE
+
+Bottom navigation:
+
+* Garage
+* Logbook
+* Pulse
+* Access
+* Profile
+
+Bottom navigation remains persistent across the main app sections.
+
+Active tab uses champagne or contextual accent.
+
+⸻
+
+4. GARAGE
+
+Garage is the main home screen.
+
+It should feel like the customer’s vehicle space.
+
+It must NOT feel like a static cover page.
+
+⸻
+
+Header
+
+Show:
+
+STERZO AUTOMOBILI
+
+Profile icon
+
+Optional settings / notifications access.
+
+⸻
+
+Vehicle Identity
+
+Replace the Sterzo ID in the top visual area with the owner’s name.
+
+Example:
+
+MOHAMED SHERIF
+
+Then:
+
+BMW M340i
+2024
+
+Sterzo ID should still exist in the system, but it does not need to be the first thing the customer sees.
+
+It can appear later inside:
+
+* Vehicle Identity
+* Logbook
+* Profile
+* Vehicle details
+
+⸻
+
+5. GARAGE MEDIA STAGE
+
+The main car area should support:
+
+* Hero image
+* Additional images
+* Short vehicle video
+
+Use a horizontal swipe carousel.
+
+Example:
+
+Image 1
+→ Image 2
+→ Short Video
+→ Detail Image
+
+Show subtle pagination dots.
+
+Video requirements:
+
+* Muted by default
+* Tap to play with sound
+* Poster frame before playback
+* Full-screen option
+* Do not autoplay with sound
+
+The purpose is to make Garage feel alive.
+
+⸻
+
+6. VEHICLE STATUS
+
+Show a concise vehicle status.
+
+Example:
+
+EVERYTHING IS IN ORDER
+
+or
+
+1 ITEM NEEDS ATTENTION
+
+Status must be derived from verified system data.
+
+Do not diagnose faults.
+
+⸻
+
+7. NEXT RELEVANT EVENT
+
+Garage should show only the most important upcoming item.
+
+Example:
+
+Oil Service
+
+In 1,650 km
+Est. in 29 days
+
+CTA opens the relevant Pulse or Access action.
+
+Only one primary event should appear here.
+
+Do not create a long reminder list on Garage.
+
+⸻
+
+8. GARAGE QUICK ACCESS
+
+Show four main cards:
+
+Logbook
+
+Your record.
+
+Pulse
+
+Stay ahead.
+
+Coverage
+
+You’re covered.
+
+Access
+
+We move.
+
+These should act as shortcuts.
+
+If Coverage is not finalized as a standalone product later, it can be removed or replaced.
+
+⸻
+
+9. GARAGE MULTI-VEHICLE SUPPORT
+
+Architecture should support more than one vehicle per owner in the future.
+
+For V1:
+
+One vehicle may be active.
+
+Future-ready:
+
+Swipe / dropdown vehicle switcher.
+
+Example:
+
+BMW M340i
+Skoda Octavia A8
+
+Do not hard-code the system around one vehicle only.
+
+⸻
+
+10. STERZO LOGBOOK
+
+Final digital section name:
+
+Sterzo Logbook
+
+Do not rename this section to Passport inside the mobile navigation.
+
+The physical ownership document remains:
+
+Vehicle Passport
+
+The digital app section is:
+
+Sterzo Logbook
+
+⸻
+
+11. LOGBOOK PURPOSE
+
+The Logbook is the complete digital record of the vehicle.
+
+It records the vehicle’s identity, baseline condition, verified history, documentation and ownership timeline.
+
+It is not a reminder system.
+
+Pulse handles reminders.
+
+⸻
+
+12. LOGBOOK HOME
+
+Top:
+
+Vehicle visual / digital book visual.
+
+Example:
+
+BMW M340i
+2024
+
+Sterzo ID:
+
+STZ-000023
+
+Then show number of sections / chapters.
+
+Example:
+
+12 Chapters
+All Verified
+
+⸻
+
+13. LOGBOOK SECTIONS
+
+Recommended V1 structure:
+
+01 Overview
+
+Summary at a glance.
+
+02 Vehicle Identity
+
+VIN, build, specifications.
+
+03 Vehicle Blueprint
+
+Build sheet, factory options, key configuration.
+
+04 About This Model
+
+Generation and model context.
+
+05 Engineering Highlights
+
+Important verified model characteristics.
+
+06 Initial Inspection
+
+Professional inspection record.
+
+07 Diagnostic Baseline
+
+Partner-provided diagnostic baseline.
+
+08 Records & Timeline
+
+Maintenance, replacements and ownership events.
+
+09 Documents
+
+Invoices, warranties, reports.
+
+10 Gallery
+
+Vehicle documentation imagery.
+
+11 Ownership Brief Pack
+
+Useful vehicle-specific ownership briefs.
+
+12 Chain Record
+
+Ownership continuity.
+
+Section count can evolve later.
+
+⸻
+
+14. RECORDS & TIMELINE
+
+This is where dynamic ownership records live.
+
+Possible record types:
+
+* Maintenance
+* Oil service
+* Battery replacement
+* Tyres
+* Repairs
+* Modifications
+* Detailing / protection
+* Inspection
+* Mileage update
+* Owner transfer
+* Uploaded invoice
+
+Every record should support:
+
+* Date
+* Mileage
+* Record type
+* Provider
+* Notes
+* Supporting document
+* Photos
+* Verification state
+
+⸻
+
+15. ADD TO LOGBOOK
+
+Customers should be able to submit records.
+
+CTA:
+
+Add to Logbook
+
+Flow:
+
+Select record type
+→ Enter date
+→ Mileage
+→ Provider
+→ Upload invoice/photo
+→ Submit
+
+Possible states:
+
+Draft
+Submitted
+Verified
+Rejected / Needs Update
+
+Sterzo admin should be able to review records when required.
+
+⸻
+
+16. STERZO PULSE
+
+Sterzo Pulse is the proactive ownership layer.
+
+Pulse is not a static dashboard.
+
+Pulse tells the owner:
+
+What matters next.
+
+⸻
+
+17. PULSE MAIN SCREEN
+
+Top visual:
+
+Pulse waveform / calm digital animation.
+
+Then one clear vehicle state.
+
+Example:
+
+Nothing needs your attention.
+
+or
+
+1 item needs your attention.
+
+Avoid scores.
+
+Avoid gamification.
+
+Avoid fake technical health percentages.
+
+⸻
+
+18. LATEST EVENT
+
+Display the latest relevant verified event.
+
+Example:
+
+Inspection Verified
+
+Full inspection completed
+12 May 2026
+Sterzo Inspection Partner
+
+CTA:
+
+View all events
+
+⸻
+
+19. PULSE CORE FEATURES
+
+Pulse V1 includes five systems:
+
+Smart Maintenance Calendar
+
+Manufacturer-based service timeline.
+
+Scheduled Check-In
+
+Periodic customer check-in.
+
+Mileage Pulse
+
+Mileage updates adjust upcoming reminders.
+
+Warranty & Expiry Wallet
+
+Tracks expiry dates and relevant ownership dates.
+
+Value Preservation Checklist
+
+Simple actions that help preserve vehicle condition and documentation.
+
+These are the actual features.
+
+Do not add unnecessary Pulse modules without approval.
+
+⸻
+
+20. PULSE DELIVERY
+
+Pulse should also work through notifications.
+
+Examples:
+
+Your Sterzo Pulse is ready.
+
+Your next service is approaching.
+
+Your insurance expires in 30 days.
+
+Mileage update needed.
+
+Notifications open the relevant Pulse card directly.
+
+⸻
+
+21. PULSE CATEGORIES
+
+The UI may use categories visually, but they must map to real features.
+
+Recommended categories:
+
+* Attention
+* Care
+* Coverage
+* Opportunity
+* Ownership
+
+Do not allow the category names to create duplicate features.
+
+⸻
+
+22. STERZO ACCESS
+
+Sterzo Access is the action layer.
+
+Core question:
+
+What does your vehicle need?
+
+This is where the customer goes when they want something done.
+
+⸻
+
+23. ACCESS PRIMARY CATEGORIES
+
+Service Bay
+
+Maintenance and service coordination.
+
+Possible flows:
+
+Routine maintenance
+Dealer-safe route
+Specialist route
+Performance / modified route
+
+⸻
+
+Road Ready
+
+Vehicle preparation.
+
+Examples:
+
+Summer Readiness
+Winter Readiness
+Travel Readiness
+Long Storage Readiness
+Performance Day Readiness
+
+⸻
+
+Roadside
+
+Assistance.
+
+Examples:
+
+Safe Tow
+Jump Start
+Flat Tyre
+Battery Emergency
+Fuel Support
+Accident First Step
+
+⸻
+
+24. ACCESS SECONDARY TOOLS
+
+Parts Desk
+
+Parts sourcing / guidance.
+
+Detail Bay
+
+PPF
+Ceramic
+Detailing
+Paint / appearance care
+
+Sterzo Select
+
+Trusted partner network.
+
+⸻
+
+25. SERVICE REQUEST FLOW
+
+Generic Access flow:
+
+Choose category
+→ Select service
+→ Select vehicle
+→ Enter request details
+→ Preferred date / time
+→ Submit
+→ Pending Confirmation
+→ Confirmed
+
+Routine services may later support instant booking.
+
+Diagnostic requests should use:
+
+Request to Confirm
+
+not automatic booking.
+
+⸻
+
+26. PROFILE
+
+Profile should include:
+
+Owner information
+
+* Name
+* Mobile
+* Email
+
+Vehicles
+
+* Current Sterzo vehicles
+
+Preferences
+
+* Notification preferences
+
+Security
+
+* Logout
+* Device/session management if needed
+
+Support
+
+* Contact Sterzo
+* Privacy
+* Terms
+
+⸻
+
+27. OWNER NAME
+
+Garage should prioritize owner identity.
+
+Example:
+
+MOHAMED SHERIF
+
+BMW M340i
+2024
+
+Sterzo ID remains secondary metadata.
+
+This creates a more personal ownership experience.
+
+⸻
+
+28. MEDIA SYSTEM
+
+Each vehicle should support:
+
+* Cover image
+* Gallery images
+* Short vehicle film
+* Inspection images
+* Ownership documentation photos
+
+Recommended media entities should be stored separately from UI.
+
+Do not hard-code images into screens.
+
+⸻
+
+29. NOTIFICATION SYSTEM
+
+Support:
+
+Push notifications
+
+Notification types:
+
+* Maintenance
+* Mileage update
+* Expiry
+* Pulse update
+* Service request
+* Booking confirmation
+* Logbook record
+* Important Sterzo message
+
+Every notification should deep-link to the relevant app section.
+
+⸻
+
+30. DEEP LINKING
+
+Prepare deep links.
+
+Examples:
+
+sterzo://garage
+
+sterzo://logbook/STZ-000023
+
+sterzo://pulse/STZ-000023
+
+sterzo://access/service
+
+The NFC and QR system may later redirect into these links.
+
+⸻
+
+31. AUTHENTICATION
+
+Recommended V1:
+
+Mobile number + OTP.
+
+Optional:
+
+Email.
+
+Avoid unnecessary password creation if OTP is used.
+
+Account must be linked to verified vehicle ownership.
+
+⸻
+
+32. VEHICLE ACCESS SECURITY
+
+A customer must only access vehicles connected to their account.
+
+Vehicle data cannot be exposed using only Sterzo ID.
+
+Server-side authorization is required.
+
+Do not rely only on hidden URLs or client-side checks.
+
+⸻
+
+33. ADMIN CONNECTION
+
+The Mobile App should use the same central backend architecture as the Sterzo system.
+
+Admin should be able to manage:
+
+* Vehicles
+* Owners
+* Logbook records
+* Documents
+* Inspection data
+* Pulse events
+* Maintenance schedule
+* Expiry dates
+* Access requests
+* Notifications
+* Media
+
+⸻
+
+34. APP STATES
+
+Design and development must include:
+
+Loading
+
+Empty
+
+Success
+
+Error
+
+Offline / connection issue
+
+Pending verification
+
+No upcoming event
+
+Action required
+
+Do not design only ideal populated screens.
+
+⸻
+
+35. PERFORMANCE
+
+Important:
+
+* Compress images
+* Adaptive image loading
+* Video streaming rather than downloading large files
+* Cache appropriate vehicle data
+* Lazy-load Logbook media
+* Avoid excessive animation
+
+⸻
+
+36. MOTION
+
+Motion should be subtle.
+
+Examples:
+
+Pulse waveform
+200–400ms card transitions
+Small icon feedback
+Smooth media carousel
+
+Avoid:
+
+* large page transitions
+* heavy 3D
+* constant moving backgrounds
+* unnecessary cinematic animations
+
+⸻
+
+37. DESIGN TOKENS
+
+Use the same brand system as the approved Sterzo ecosystem.
+
+Dark Background:
+#071012
+
+Secondary:
+#0A1416
+
+Card:
+#0D1719
+
+Champagne:
+#D0AE7E
+
+Light Champagne:
+#E2C9A3
+
+Primary Text:
+#F2EFE8
+
+Secondary Text:
+#B1B4B0
+
+Pulse Teal:
+#6FD7CF
+
+Soft Border:
+rgba(255,255,255,0.10)
+
+Champagne Border:
+rgba(208,174,126,0.40)
+
+⸻
+
+38. GLOBAL SYSTEM RULE
+
+The three ownership systems must remain separated:
+
+LOGBOOK
+
+Records what happened.
+
+PULSE
+
+Tells the owner what matters next.
+
+ACCESS
+
+Helps the owner take action.
+
+Do not duplicate the same feature across all three.
+
+⸻
+
+39. GARAGE ROLE
+
+Garage acts as the bridge between all systems.
+
+Garage answers:
+
+What vehicle is mine?
+
+What is happening next?
+
+Where do I go?
+
+It should never become another duplicate dashboard.
+
+⸻
+
+40. DEVELOPMENT PRIORITY
+
+Recommended V1 build order:
+
+1. Authentication
+2. Garage
+3. Vehicle data structure
+4. Logbook
+5. Records & Timeline
+6. Pulse
+7. Notifications
+8. Access
+9. Profile
+10. Admin integration
+
+⸻
+
+FINAL PRODUCT ARCHITECTURE
+
+GARAGE
+
+Your vehicle.
+
+↓
+
+LOGBOOK
+
+Your record.
+
+↓
+
+PULSE
+
+Stay ahead.
+
+↓
+
+ACCESS
+
+Take action.
+
+The app should feel like one connected ownership system, not four separate mini-applications.

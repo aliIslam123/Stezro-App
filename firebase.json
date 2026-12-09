@@ -1,0 +1,16 @@
+{
+  "hosting": [
+    {
+      "target": "admin",
+      "public": "apps/admin/out",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "cleanUrls": true
+    },
+    {
+      "target": "partner",
+      "public": "apps/partner/out",
+      "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+      "cleanUrls": true
+    }
+  ]
+}

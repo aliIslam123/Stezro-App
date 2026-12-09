@@ -1,0 +1,238 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STERZO AUTOMOBILI — Splash &amp; Onboarding</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'champagne': '#D8B677',
+        'champagne-light': '#B9A487',
+        'pulse-teal': '#26E3D1',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-text': '#F87171',
+        'light-primary': '#8A6B3F',
+        'light-on-primary': '#FFFFFF',
+        'light-pulse': '#166E67',
+        'light-on-pulse': '#FFFFFF',
+        'light-surface': '#F7F5F0',
+        'light-on-surface': '#141A1C',
+        'light-surface-secondary': '#EFECE4',
+        'light-on-surface-secondary': '#4F5451',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#141A1C',
+        'light-outline': '#D4CFC4',
+        'dark-primary': '#D8B677',
+        'dark-on-primary': '#0A0B0C',
+        'dark-pulse': '#26E3D1',
+        'dark-on-pulse': '#0A0B0C',
+        'dark-surface': '#0A0B0C',
+        'dark-on-surface': '#F4F5F2',
+        'dark-surface-secondary': '#0F1A1D',
+        'dark-on-surface-secondary': '#B9A487',
+        'dark-surface-card': '#171A1D',
+        'dark-on-surface-card': '#F4F5F2',
+        'dark-outline': '#2B3236',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Bodoni Moda"', 'sans-serif'],
+        'headline': ['"Raleway"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600&amp;family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Raleway:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto flex flex-col justify-between bg-light-surface dark:bg-dark-surface border-x border-light-outline dark:border-dark-outline" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Mode Switcher Bar (Prototype Control) -->
+    <div class="flex items-center justify-between px-page-margin pt-gutter-md pb-gutter-sm border-b border-light-outline dark:border-dark-outline">
+      <div class="flex items-center gap-gutter-xs" role="tablist" aria-label="Experience stage">
+        <button id="btn-splash" type="button" onclick="setStage(&#39;splash&#39;)" class="px-2.5 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm">Splash</button>
+        <button id="btn-onboard" type="button" onclick="setStage(&#39;onboard&#39;)" class="px-2.5 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-sm">Onboarding</button>
+      </div>
+      <button type="button" onclick="document.documentElement.classList.toggle(&#39;dark&#39;)" aria-label="Toggle theme" class="p-1.5 rounded-full border border-light-outline dark:border-dark-outline text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+        <span class="material-symbols-outlined text-title-md">contrast</span>
+      </button>
+    </div>
+
+    <!-- STAGE 1: SPLASH SCREEN -->
+    <main id="stage-splash" class="flex-1 flex flex-col items-center justify-between px-page-margin py-section">
+      <div class="w-full flex justify-end">
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">EGYPT · V1.0</span>
+      </div>
+
+      <div class="flex flex-col items-center text-center gap-gutter-lg">
+        <div class="w-28 h-28 rounded-full overflow-hidden border border-champagne/40 bg-dark-surface flex items-center justify-center">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrC0jhxGAwAQeuxfyQ4kSmxxayeiX2PmA1KYqNCxKxrBiSQf8ogtIXher-bRD3-0jERUSOE_L8XwZEqM8MOh-x7xBbF0vxR4CS9brU9xlVUCmU3pr-l9DnBTc-qpqWNjwLTSPTb2rKeRtbdeYm8oTjLvFT6g9JQpkb-1OtDlVoKyUFOWe6cdjAjIZtFe-5KCtnTLHD6C5-7UShSEeJwFZLRdut5mdLg2UjEzkNKRAFZVGHyZgWKuUVUHYDk" alt="STERZO AUTOMOBILI crest" class="w-full h-full object-cover">
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile tracking-widest text-champagne">STERZO</h1>
+          <p data-design-text-token="label-sm" class="font-label text-label-sm tracking-widest text-light-on-surface-secondary dark:text-dark-on-surface-secondary uppercase">AUTOMOBILI</p>
+        </div>
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary max-w-[260px] text-pretty">
+          Private digital ownership. Not listed. Selected.
+        </p>
+      </div>
+
+      <div class="w-full flex flex-col items-center gap-gutter-md">
+        <div class="w-36 h-1 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary overflow-hidden">
+          <div class="w-2/3 h-full bg-champagne rounded-full"></div>
+        </div>
+        <button type="button" onclick="setStage(&#39;onboard&#39;)" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full py-3.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Enter Ownership Experience</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- STAGE 2: 4-PILLAR ONBOARDING -->
+    <main id="stage-onboard" class="hidden flex-1 flex flex-col justify-between px-page-margin py-gutter-lg">
+      <header class="flex items-center justify-between">
+        <span class="font-display text-title-md tracking-widest text-champagne">STERZO</span>
+        <button type="button" onclick="setSlide(3)" class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary hover:text-light-on-surface dark:hover:text-dark-on-surface">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Skip</span>
+        </button>
+      </header>
+
+      <section class="flex flex-col gap-gutter-lg my-auto">
+        <div class="relative rounded-lg overflow-hidden border border-light-outline dark:border-dark-outline bg-dark-surface-card">
+          <img id="ob-img" src="https://lh3.googleusercontent.com/aida/ALJJyrBIyBLLiGVaMqwKh_w8XTVwsWQZ5GJm7hOUqbrV6BnfDao6YuTxcGTJxcdMqB44SSZV5S7qGCGW5gETrcPGaZ0HdVvyVnJRdoi-Ed7ZMBB_BNtDVCI3914wVVBHScza24NJfeQNZSy_tyscthzhbqh6styV3CmLc-FwsD3TAB9W_l0ZGURI0Drch8vf4LLD94lfj22HBK9C-skh-57pKBlYC8ga0AR2LfJmUCZRe1Z-VuVsOMqx02ZKZz_raXw" alt="Sterzo private automotive showroom" class="w-full h-56 object-cover">
+          <div class="p-gutter-lg flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span id="ob-eyebrow" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-primary dark:text-dark-primary uppercase">01 / 04 · GARAGE</span>
+              <span id="ob-icon" class="material-symbols-outlined text-light-primary dark:text-dark-primary">directions_car</span>
+            </div>
+            <h2 id="ob-title" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-balance">Your Vehicle.</h2>
+            <p id="ob-desc" data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary text-pretty">
+              At the center of everything. View verified status, vehicle media, and your single next relevant event in one calm space.
+            </p>
+          </div>
+        </div>
+
+        <!-- Pagination Dots -->
+        <div class="flex items-center justify-center gap-gutter-sm" role="tablist" aria-label="Onboarding steps">
+          <button type="button" onclick="setSlide(0)" id="dot-0" aria-label="Slide 1" class="w-6 h-1.5 rounded-full bg-champagne"></button>
+          <button type="button" onclick="setSlide(1)" id="dot-1" aria-label="Slide 2" class="w-1.5 h-1.5 rounded-full bg-light-outline dark:bg-dark-outline"></button>
+          <button type="button" onclick="setSlide(2)" id="dot-2" aria-label="Slide 3" class="w-1.5 h-1.5 rounded-full bg-light-outline dark:bg-dark-outline"></button>
+          <button type="button" onclick="setSlide(3)" id="dot-3" aria-label="Slide 4" class="w-1.5 h-1.5 rounded-full bg-light-outline dark:bg-dark-outline"></button>
+        </div>
+      </section>
+
+      <footer class="flex items-center gap-gutter-md">
+        <button id="ob-prev" type="button" onclick="prevSlide()" class="px-gutter-md py-3.5 rounded border border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hidden">
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Back</span>
+        </button>
+        <button id="ob-next" type="button" onclick="nextSlide()" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="flex-1 py-3.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+          <span id="ob-next-label" data-design-text-token="label-lg" class="font-label text-label-lg">Continue</span>
+        </button>
+      </footer>
+    </main>
+  </div>
+
+  <script data-stitch-original-script="742a42a02f021563===../../images/onboarding_showroom.jpg|||bbe1082f90be54b9===../../images/bmw_m340i_interior.jpg|||2172c2e866303a3b===../../images/bmw_m340i_rear_detail.jpg|||edcca2a5dbc71edd===../../images/bmw_m340i_garage_hero.jpg">
+    const slides = [
+      { eyebrow: '01 / 04 · GARAGE', icon: 'directions_car', title: 'Your Vehicle.', desc: 'At the center of everything. View verified status, vehicle media, and your single next relevant event in one calm space.', img: 'https://lh3.googleusercontent.com/aida/ALJJyrBIyBLLiGVaMqwKh_w8XTVwsWQZ5GJm7hOUqbrV6BnfDao6YuTxcGTJxcdMqB44SSZV5S7qGCGW5gETrcPGaZ0HdVvyVnJRdoi-Ed7ZMBB_BNtDVCI3914wVVBHScza24NJfeQNZSy_tyscthzhbqh6styV3CmLc-FwsD3TAB9W_l0ZGURI0Drch8vf4LLD94lfj22HBK9C-skh-57pKBlYC8ga0AR2LfJmUCZRe1Z-VuVsOMqx02ZKZz_raXw' },
+      { eyebrow: '02 / 04 · LOGBOOK', icon: 'menu_book', title: 'Your Record.', desc: 'Verified. Structured. Built to last. Twelve chapters preserving your vehicle identity, baseline inspection, and service timeline.', img: 'https://lh3.googleusercontent.com/aida/ALJJyrBqLWWuAtWN4-Ib7Flkyulkt2A7auhFgjBbQDnFrmihoA8IMnPSe1AwSbySrpS7YCvvHQupRIljb7L_KbzIqh2eUuVvmDtggfdqZUK1hkXqhPvVYLnag28UB15n5-PWAu3LvrSeevZ2eSlrkyA_EBvHOfQ49Vzb2MXELa1B1zvNP5AUlzMWkYMn01qkfOEkmKbNmFj53xl6vdp1O0BcwAq2BqCz4vlYpWzCM6SnCTB5qvgjmjbjRI5A0IQh7g' },
+      { eyebrow: '03 / 04 · PULSE', icon: 'vital_signs', title: 'Your Advantage.', desc: 'We monitor. You stay ahead. Proactive maintenance calendars, mileage pulse, and warranty expiry alerts—never fake scores.', img: 'https://lh3.googleusercontent.com/aida/ALJJyrAB5PXujIQiXDcBoSBR6LaB8H3RpKw495plgDUxTPOJr82S3Q6NybO54b2lmaJyNdX5WmbrNG8ZVM8UoSPWnF9BBHGBemmR7Ax4u256SPetqC0ljkZZxxThs-p6kzTEDLVRs-giK8qfD09tmaLDYRmqo0FRuGVC_Wx4Rio_dr3zaqt4_h8eBZJy45tFfTo_edSKFNf2HCJMjUQNT_OFhcQxzQEQVc1aaPlxJtFUgmDvlpPVQhGvIZTdHrwyiWF86Q' },
+      { eyebrow: '04 / 04 · ACCESS', icon: 'key', title: 'Your Access.', desc: 'The right help. At the right time. Book certified Service Bay partners, seasonal Road Ready prep, or Roadside assistance.', img: 'https://lh3.googleusercontent.com/aida/ALJJyrDvtZFXzbBzdODFXtQB4wXNhUV1bDNukDj5nh8jwmwUanqQXn0B8QuGzVXjXHMEHH-Z2oif2tLdhgLvWruD2OlPlefLUXgqhaVvCtqAhDkwaH-4UkUEmp6C2P1xmAMLtPkoMpOfXi3manbdQZtfFfpsXdXBXHrXxGCMhKMjcbco5jJMF-p9MQJjSN0bMk2ecm7S_tTqAa8FiKGHSoOlXQUeYzYQAd_kJOKR51EtHxutimZcp9wH4kChma3TbLAe' }
+    ];
+    let current = 0;
+
+    function setStage(stage) {
+      document.getElementById('stage-splash').classList.toggle('hidden', stage !== 'splash');
+      document.getElementById('stage-onboard').classList.toggle('hidden', stage !== 'onboard');
+      const bSplash = document.getElementById('btn-splash');
+      const bOnboard = document.getElementById('btn-onboard');
+      if (stage === 'splash') {
+        bSplash.className = 'px-2.5 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm';
+        bOnboard.className = 'px-2.5 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-sm';
+      } else {
+        bOnboard.className = 'px-2.5 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm';
+        bSplash.className = 'px-2.5 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card text-light-on-surface-secondary dark:text-dark-on-surface-secondary border border-light-outline dark:border-dark-outline font-label text-label-sm';
+      }
+    }
+
+    function setSlide(idx) {
+      current = idx;
+      const s = slides[idx];
+      document.getElementById('ob-eyebrow').textContent = s.eyebrow;
+      document.getElementById('ob-icon').textContent = s.icon;
+      document.getElementById('ob-title').textContent = s.title;
+      document.getElementById('ob-desc').textContent = s.desc;
+      document.getElementById('ob-img').src = s.img;
+      for (let i = 0; i < 4; i++) {
+        document.getElementById('dot-' + i).className = i === idx ? 'w-6 h-1.5 rounded-full bg-champagne' : 'w-1.5 h-1.5 rounded-full bg-light-outline dark:bg-dark-outline';
+      }
+      document.getElementById('ob-prev').classList.toggle('hidden', idx === 0);
+      document.getElementById('ob-next-label').textContent = idx === 3 ? 'Activate Vehicle' : 'Continue';
+    }
+    function nextSlide() { if (current < 3) setSlide(current + 1); }
+    function prevSlide() { if (current > 0) setSlide(current - 1); }
+  </script>
+
+
+</body></html>

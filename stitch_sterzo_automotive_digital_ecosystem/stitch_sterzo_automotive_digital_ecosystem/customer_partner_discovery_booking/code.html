@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STERZO AUTOMOBILI — Partner Discovery &amp; Booking</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'champagne': '#D8B677',
+        'champagne-light': '#B9A487',
+        'pulse-teal': '#26E3D1',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-text': '#F87171',
+        'light-primary': '#8A6B3F',
+        'light-on-primary': '#FFFFFF',
+        'light-pulse': '#166E67',
+        'light-on-pulse': '#FFFFFF',
+        'light-surface': '#F7F5F0',
+        'light-on-surface': '#141A1C',
+        'light-surface-secondary': '#EFECE4',
+        'light-on-surface-secondary': '#4F5451',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#141A1C',
+        'light-outline': '#D4CFC4',
+        'dark-primary': '#D8B677',
+        'dark-on-primary': '#0A0B0C',
+        'dark-pulse': '#26E3D1',
+        'dark-on-pulse': '#0A0B0C',
+        'dark-surface': '#0A0B0C',
+        'dark-on-surface': '#F4F5F2',
+        'dark-surface-secondary': '#0F1A1D',
+        'dark-on-surface-secondary': '#B9A487',
+        'dark-surface-card': '#171A1D',
+        'dark-on-surface-card': '#F4F5F2',
+        'dark-outline': '#2B3236',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Bodoni Moda"', 'sans-serif'],
+        'headline': ['"Raleway"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600&amp;family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Raleway:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto flex flex-col justify-between bg-light-surface dark:bg-dark-surface border-x border-light-outline dark:border-dark-outline" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="px-page-margin pt-gutter-lg pb-gutter-md border-b border-light-outline dark:border-dark-outline flex items-center justify-between">
+      <a href="../customer-access/AccessHome.html" class="inline-flex items-center gap-1">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span class="font-label text-label-lg">Service Bay</span>
+      </a>
+      <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">BMW M340i</span>
+    </header>
+
+    <!-- Prototype Flow Tabs -->
+    <div class="px-page-margin py-gutter-sm bg-light-surface-secondary dark:bg-dark-surface-secondary border-b border-light-outline dark:border-dark-outline flex gap-1.5">
+      <button type="button" onclick="setBookingStep(&#39;partners&#39;)" class="px-2.5 py-1 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-sm">1. Partners</button>
+      <button type="button" onclick="setBookingStep(&#39;slots&#39;)" class="px-2.5 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-label text-label-sm">2. Slot &amp; Notes</button>
+      <button type="button" onclick="setBookingStep(&#39;confirm&#39;)" class="px-2.5 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-label text-label-sm">3. Status</button>
+    </div>
+
+    <!-- STEP 1: PARTNER DISCOVERY -->
+    <main id="bk-partners" class="flex-1 px-page-margin py-gutter-md flex flex-col gap-gutter-md">
+      <div class="flex items-center justify-between">
+        <h1 class="font-headline text-headline-md">Certified Partners</h1>
+        <div role="tablist" class="inline-flex p-0.5 rounded bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline">
+          <button type="button" onclick="toggleMap(false)" class="px-2.5 py-1 rounded-sm bg-light-surface-card dark:bg-dark-surface-card font-label text-label-sm">List</button>
+          <button type="button" onclick="toggleMap(true)" class="px-2.5 py-1 rounded-sm font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Map</button>
+        </div>
+      </div>
+
+      <!-- Map Placeholder (if toggled) -->
+      <div id="map-view" class="hidden rounded-md border border-light-outline dark:border-dark-outline bg-dark-surface-card p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="h-36 rounded bg-dark-surface flex items-center justify-center border border-dark-outline">
+          <div class="text-center">
+            <span class="material-symbols-outlined text-champagne text-headline-md">location_on</span>
+            <p class="font-mono text-mono-sm text-dark-on-surface-secondary mt-1">Cairo · New Cairo · Sheikh Zayed</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Partner Cards (No invented ratings or prices) -->
+      <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-champagne/40 flex flex-col gap-gutter-sm">
+        <div class="flex items-start justify-between">
+          <div>
+            <h2 class="font-title text-title-md">Bavarian Auto Care</h2>
+            <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Sheikh Zayed · Arkan District</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-primary dark:text-dark-primary font-label text-label-sm">Specialist</span>
+        </div>
+        <div class="flex items-center justify-between text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          <span>Sat–Thu · 09:00–18:00</span>
+          <span class="font-mono text-mono-sm text-light-pulse dark:text-dark-pulse">4 slots today</span>
+        </div>
+        <button type="button" onclick="setBookingStep(&#39;slots&#39;)" class="w-full py-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Select Branch &amp; Slot</button>
+      </article>
+
+      <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
+        <div class="flex items-start justify-between">
+          <div>
+            <h2 class="font-title text-title-md">Al-Tawfik German Motors</h2>
+            <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">New Cairo · 5th Settlement</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary font-label text-label-sm">Dealer-Safe</span>
+        </div>
+        <div class="flex items-center justify-between text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          <span>Sun–Thu · 08:30–17:00</span>
+          <span class="font-mono text-mono-sm">Next: Thu 10:00</span>
+        </div>
+        <button type="button" onclick="setBookingStep(&#39;slots&#39;)" class="w-full py-2.5 rounded border border-light-outline dark:border-dark-outline font-label text-label-lg">Select Branch &amp; Slot</button>
+      </article>
+    </main>
+
+    <!-- STEP 2: PUBLISHED SLOTS & BOOKING DETAILS -->
+    <main id="bk-slots" class="hidden flex-1 px-page-margin py-gutter-md flex flex-col gap-gutter-md">
+      <div>
+        <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">BAVARIAN AUTO CARE · SHEIKH ZAYED</span>
+        <h1 class="font-headline text-headline-md mt-1">Select Published Slot</h1>
+      </div>
+
+      <div class="grid grid-cols-3 gap-gutter-xs">
+        <button type="button" class="p-2.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-mono text-mono-sm">THU 14 DEC</button>
+        <button type="button" class="p-2.5 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-mono text-mono-sm">SAT 16 DEC</button>
+        <button type="button" class="p-2.5 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-mono text-mono-sm">SUN 17 DEC</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <button type="button" class="py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-champagne text-light-primary dark:text-dark-primary font-mono text-mono-md">10:30 AM</button>
+        <button type="button" class="py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-mono text-mono-md">01:00 PM</button>
+        <button type="button" class="py-3 rounded bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline font-mono text-mono-md">03:30 PM</button>
+        <button type="button" disabled class="py-3 rounded bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-on-surface-secondary dark:text-dark-on-surface-secondary opacity-50 font-mono text-mono-md line-through">05:00 PM</button>
+      </div>
+
+      <div class="p-gutter-md rounded-md bg-light-surface-secondary dark:bg-dark-surface-secondary border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm uppercase text-light-primary dark:text-dark-primary">Pricing &amp; Payment (V1)</span>
+        <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          <strong>Price Upon Inspection.</strong> No in-app payment. You pay the service partner directly after approving the final quotation.
+        </p>
+      </div>
+
+      <button type="button" onclick="setBookingStep(&#39;confirm&#39;)" class="w-full py-3.5 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg mt-auto">Submit Booking Request</button>
+    </main>
+
+    <!-- STEP 3: PENDING PARTNER CONFIRMATION -->
+    <main id="bk-confirm" class="hidden flex-1 px-page-margin py-gutter-lg flex flex-col justify-between gap-gutter-lg">
+      <div class="flex flex-col gap-gutter-md">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary text-light-primary dark:text-dark-primary w-fit font-label text-label-sm">
+          <span class="material-symbols-outlined text-body-md">schedule</span>
+          Pending Partner Confirmation
+        </span>
+        <h1 class="font-headline text-headline-lg">Request Sent to Partner</h1>
+        <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">
+          Your requested slot is temporarily reserved. Bavarian Auto Care will confirm or suggest an alternative time shortly.
+        </p>
+
+        <div class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-sm">
+          <div class="flex justify-between"><span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Booking Reference</span><span class="font-mono text-mono-md text-light-primary dark:text-dark-primary">STZ-BK-8492</span></div>
+          <div class="flex justify-between"><span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Service</span><span>Routine Oil Service</span></div>
+          <div class="flex justify-between"><span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Slot</span><span class="font-mono text-mono-sm">Thu 14 Dec · 10:30 AM</span></div>
+          <div class="flex justify-between"><span class="text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Pricing</span><span>Price Upon Inspection</span></div>
+        </div>
+      </div>
+
+      <a href="../customer-garage/GarageHome.html" class="w-full py-3.5 rounded border border-light-outline dark:border-dark-outline text-center font-label text-label-lg">Back to Garage</a>
+    </main>
+
+  </div>
+  <script>
+    function setBookingStep(s) {
+      ['partners', 'slots', 'confirm'].forEach(id => document.getElementById('bk-' + id).classList.toggle('hidden', id !== s));
+    }
+    function toggleMap(show) {
+      document.getElementById('map-view').classList.toggle('hidden', !show);
+    }
+  </script>
+
+
+</body></html>

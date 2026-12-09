@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>STERZO PARTNER — Overview &amp; Incoming Requests</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'champagne': '#D8B677',
+        'champagne-light': '#B9A487',
+        'pulse-teal': '#26E3D1',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-text': '#F87171',
+        'light-primary': '#8A6B3F',
+        'light-on-primary': '#FFFFFF',
+        'light-pulse': '#166E67',
+        'light-on-pulse': '#FFFFFF',
+        'light-surface': '#F7F5F0',
+        'light-on-surface': '#141A1C',
+        'light-surface-secondary': '#EFECE4',
+        'light-on-surface-secondary': '#4F5451',
+        'light-surface-card': '#FFFFFF',
+        'light-on-surface-card': '#141A1C',
+        'light-outline': '#D4CFC4',
+        'dark-primary': '#D8B677',
+        'dark-on-primary': '#0A0B0C',
+        'dark-pulse': '#26E3D1',
+        'dark-on-pulse': '#0A0B0C',
+        'dark-surface': '#0A0B0C',
+        'dark-on-surface': '#F4F5F2',
+        'dark-surface-secondary': '#0F1A1D',
+        'dark-on-surface-secondary': '#B9A487',
+        'dark-surface-card': '#171A1D',
+        'dark-on-surface-card': '#F4F5F2',
+        'dark-outline': '#2B3236',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Bodoni Moda"', 'sans-serif'],
+        'headline': ['"Raleway"', 'sans-serif'],
+        'title': ['"Raleway"', 'sans-serif'],
+        'body': ['"Raleway"', 'sans-serif'],
+        'label': ['"Raleway"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.6px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.5px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:wght@600&amp;family=IBM+Plex+Sans+Arabic:wght@400;600&amp;family=Raleway:wght@400;500;600;700&amp;family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Persistent Partner Sidebar (Isolated Account) -->
+    <aside class="hidden lg:flex w-64 shrink-0 flex-col justify-between bg-light-surface-secondary dark:bg-dark-surface-secondary border-r border-light-outline dark:border-dark-outline p-gutter-md min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-lg">
+        <div class="px-2 pt-2">
+          <span class="font-display text-title-lg tracking-widest text-champagne">STERZO</span>
+          <span class="block font-label text-label-sm tracking-widest text-light-on-surface-secondary dark:text-dark-on-surface-secondary">PARTNER PORTAL</span>
+        </div>
+        <nav aria-label="Partner navigation" class="flex flex-col gap-1">
+          <a href="../partner-overview-requests/PartnerOverviewRequests.html" class="px-3 py-2 rounded bg-light-surface-card dark:bg-dark-surface-card text-light-primary dark:text-dark-primary border border-light-outline dark:border-dark-outline flex items-center gap-2.5 font-label text-label-lg"><span class="material-symbols-outlined text-title-md">dashboard</span>Overview &amp; Requests</a>
+          <a href="../partner-calendar-availability/PartnerCalendarAvailability.html" class="px-3 py-2 rounded text-light-on-surface-secondary dark:text-dark-on-surface-secondary flex items-center gap-2.5 font-label text-label-lg"><span class="material-symbols-outlined text-title-md">calendar_month</span>Calendar &amp; Availability</a>
+          <a href="../partner-service-execution/PartnerServiceExecution.html" class="px-3 py-2 rounded text-light-on-surface-secondary dark:text-dark-on-surface-secondary flex items-center gap-2.5 font-label text-label-lg"><span class="material-symbols-outlined text-title-md">build</span>Active Services</a>
+          <a href="../partner-service-execution/PartnerServiceExecution.html" class="px-3 py-2 rounded text-light-on-surface-secondary dark:text-dark-on-surface-secondary flex items-center gap-2.5 font-label text-label-lg"><span class="material-symbols-outlined text-title-md">receipt_long</span>Quotations &amp; Invoices</a>
+        </nav>
+      </div>
+      <div class="pt-gutter-md border-t border-light-outline dark:border-dark-outline px-2">
+        <p class="font-label text-label-sm text-light-primary dark:text-dark-primary">BAVARIAN AUTO CARE</p>
+        <p class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Isolated Partner · V1</p>
+      </div>
+    </aside>
+
+    <div class="flex-1 flex flex-col min-w-0">
+      <header class="h-16 px-gutter-lg border-b border-light-outline dark:border-dark-outline flex items-center justify-between">
+        <div>
+          <h1 class="font-headline text-headline-md">Partner Overview &amp; Incoming Requests</h1>
+        </div>
+        <div class="flex items-center gap-gutter-sm">
+          <span class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Sheikh Zayed Branch</span>
+          <button type="button" onclick="document.documentElement.classList.toggle(&#39;dark&#39;)" aria-label="Toggle theme" class="p-2 rounded-full border border-light-outline dark:border-dark-outline">
+            <span class="material-symbols-outlined text-title-md">contrast</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="p-gutter-lg flex flex-col gap-gutter-lg">
+
+        <!-- Daily Partner KPIs -->
+        <section class="grid grid-cols-2 lg:grid-cols-6 gap-gutter-sm">
+          <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline"><span class="font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Today&#39;s Bookings</span><p class="font-headline text-headline-md tabular-nums mt-1">8</p></article>
+          <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-champagne/40"><span class="font-label text-label-sm text-light-primary dark:text-dark-primary">Pending Requests</span><p class="font-headline text-headline-md tabular-nums mt-1">3</p></article>
+          <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline"><span class="font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Confirmed</span><p class="font-headline text-headline-md tabular-nums mt-1">5</p></article>
+          <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline"><span class="font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Active Services</span><p class="font-headline text-headline-md tabular-nums mt-1">2</p></article>
+          <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline"><span class="font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Completed (Wk)</span><p class="font-headline text-headline-md tabular-nums mt-1">24</p></article>
+          <article class="p-gutter-md rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline"><span class="font-label text-label-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Cancelled</span><p class="font-headline text-headline-md tabular-nums mt-1">1</p></article>
+        </section>
+
+        <!-- Incoming Booking Requests -->
+        <section class="flex flex-col gap-gutter-sm">
+          <h2 class="font-title text-title-lg">Incoming Requests Requiring Confirmation</h2>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+            <article class="p-gutter-lg rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-champagne/40 flex flex-col gap-gutter-md">
+              <div class="flex items-start justify-between">
+                <div>
+                  <span class="font-mono text-mono-sm text-light-primary dark:text-dark-primary">STZ-BK-8492 · TEMPORARY HOLD</span>
+                  <h3 class="font-title text-title-lg mt-0.5">Routine Oil Service</h3>
+                  <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Mohamed Sherif · BMW M340i (2024) · 18,350 km</p>
+                </div>
+                <span id="req-1-state" class="px-2.5 py-1 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary font-label text-label-sm">Pending</span>
+              </div>
+              <p class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Requested: Thu, 14 Dec 2026 · 10:30 AM · Sheikh Zayed</p>
+              <div class="flex flex-wrap gap-gutter-sm pt-gutter-sm border-t border-light-outline dark:border-dark-outline">
+                <button type="button" onclick="document.getElementById(&#39;req-1-state&#39;).textContent=&#39;Confirmed&#39;" class="px-gutter-md py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Confirm Slot</button>
+                <button type="button" onclick="document.getElementById(&#39;req-1-state&#39;).textContent=&#39;Reschedule Suggested&#39;" class="px-gutter-md py-2 rounded border border-light-outline dark:border-dark-outline font-label text-label-lg">Suggest Another Time</button>
+                <button type="button" onclick="document.getElementById(&#39;req-1-state&#39;).textContent=&#39;Rejected&#39;" class="px-gutter-md py-2 rounded bg-error text-on-error font-label text-label-lg">Reject</button>
+              </div>
+            </article>
+
+            <article class="p-gutter-lg rounded-md bg-light-surface-card dark:bg-dark-surface-card border border-light-outline dark:border-dark-outline flex flex-col gap-gutter-md">
+              <div class="flex items-start justify-between">
+                <div>
+                  <span class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">STZ-BK-8495</span>
+                  <h3 class="font-title text-title-lg mt-0.5">Summer Readiness Inspection</h3>
+                  <p class="font-body text-body-md text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Tarek Mansour · Mercedes-Benz C200 (2023) · 24,100 km</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-light-surface-secondary dark:bg-dark-surface-secondary font-label text-label-sm">Pending</span>
+              </div>
+              <p class="font-mono text-mono-sm text-light-on-surface-secondary dark:text-dark-on-surface-secondary">Requested: Sat, 16 Dec 2026 · 01:00 PM · Sheikh Zayed</p>
+              <div class="flex flex-wrap gap-gutter-sm pt-gutter-sm border-t border-light-outline dark:border-dark-outline">
+                <button type="button" class="px-gutter-md py-2 rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg">Confirm Slot</button>
+                <button type="button" class="px-gutter-md py-2 rounded border border-light-outline dark:border-dark-outline font-label text-label-lg">Suggest Another Time</button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sterzo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: sterzo_prod
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  api:
+    build: ./apps/api
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://sterzo:${POSTGRES_PASSWORD}@postgres:5432/sterzo_prod?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      SIGNED_URL_SECRET: ${SIGNED_URL_SECRET}
+      SMS_PROVIDER: ${SMS_PROVIDER}
+      SMS_API_KEY: ${SMS_API_KEY}
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+
+  admin:
+    build: ./apps/admin
+    ports:
+      - "3001:3001"
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.sterzo.eg/api/v1
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  partner:
+    build: ./apps/partner
+    ports:
+      - "3002:3002"
+    environment:
+      NEXT_PUBLIC_API_URL: https://api.sterzo.eg/api/v1
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:
