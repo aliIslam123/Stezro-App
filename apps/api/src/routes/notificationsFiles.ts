@@ -1,10 +1,10 @@
-import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { authenticate, signFileAccessToken, verifyFileAccessToken } from "../lib/auth.js";
 import { realtimeHub } from "../lib/realtime.js";
+import { getObject, putObject } from "../lib/storage.js";
 
 const ALLOWED_MIME = new Set([
   "image/jpeg",
@@ -13,14 +13,6 @@ const ALLOWED_MIME = new Set([
   "application/pdf",
   "video/mp4",
 ]);
-
-// Serverless platforms (Vercel) only allow writes under /tmp. Files there are ephemeral:
-// connect object storage (S3/Supabase Storage) before relying on uploads in production.
-const STORAGE_ROOT = process.env.STORAGE_ROOT
-  ? path.resolve(process.env.STORAGE_ROOT)
-  : process.env.VERCEL
-    ? "/tmp/sterzo/storage"
-    : path.resolve(process.cwd(), "storage");
 
 export async function notificationsFilesRoutes(app: FastifyInstance) {
   // 1. Notifications
@@ -75,12 +67,8 @@ export async function notificationsFilesRoutes(app: FastifyInstance) {
     const fileHash = crypto.createHash("sha256").update(buffer).digest("hex");
     const ext = path.extname(file.filename || "").replace(/[^a-zA-Z0-9.]/g, "") || ".bin";
     const safeName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${ext}`;
-    const privateDir = path.join(STORAGE_ROOT, "private");
-    fs.mkdirSync(privateDir, { recursive: true });
-    const fullPath = path.join(privateDir, safeName);
-    fs.writeFileSync(fullPath, buffer);
-
     const relativePath = `private/${safeName}`;
+    await putObject(relativePath, buffer, file.mimetype);
     const signedToken = signFileAccessToken(relativePath, 3600);
 
     return reply.code(201).send({
@@ -100,12 +88,20 @@ export async function notificationsFilesRoutes(app: FastifyInstance) {
       return reply.code(403).send({ error: "INVALID_OR_EXPIRED_URL" });
     }
 
-    const resolved = path.resolve(STORAGE_ROOT, verified.filePath);
-    if (!resolved.startsWith(STORAGE_ROOT) || !fs.existsSync(resolved)) {
+    let object;
+    try {
+      object = await getObject(verified.filePath);
+    } catch {
+      object = null;
+    }
+    if (!object) {
       return reply.code(404).send({ error: "FILE_NOT_FOUND" });
     }
 
-    return reply.sendFile(path.basename(resolved), path.dirname(resolved));
+    return reply
+      .header("Content-Type", object.contentType)
+      .header("Cache-Control", "private, max-age=300")
+      .send(object.data);
   });
 
   // 4. Real-Time SSE Stream (supports ?token= for EventSource clients)
