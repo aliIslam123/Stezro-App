@@ -56,20 +56,29 @@ jobs:
         with:
           flutter-version: "3.47.8"
           channel: "stable"
-      - name: Initialize Android platform & build APK
+      - name: Generate Android platform
         working-directory: apps/mobile
         run: |
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org eg.sterzo.automobili
           fi
-          # flutter create only grants INTERNET to debug/profile builds; release APKs need it in main.
+      - name: Grant INTERNET permission to release builds
+        working-directory: apps/mobile
+        # flutter create only grants INTERNET to debug/profile builds; release APKs need it in main.
+        run: |
           MANIFEST=android/app/src/main/AndroidManifest.xml
           if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
             sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
           fi
-          grep -q "android.permission.INTERNET" "$MANIFEST"
+          grep -n "android.permission.INTERNET" "$MANIFEST"
+      - name: Flutter tests
+        working-directory: apps/mobile
+        run: |
           flutter pub get
           flutter test
+      - name: Build release APK
+        working-directory: apps/mobile
+        run: |
           flutter build apk --release --build-number=${{ github.run_number }} --dart-define=API_URL=${{ vars.STERZO_API_URL || 'https://stezro-app.vercel.app/api/v1' }}
           cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/sterzo.apk
       - name: Upload APK Artifact
