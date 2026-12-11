@@ -27,6 +27,24 @@ void main() {
     expect(find.text('Your Record'), findsOneWidget);
   });
 
+  testWidgets('Auth screen uses email and password instead of OTP', (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: AuthQrScreen()),
+      ),
+    );
+
+    expect(
+      find.byWidgetPredicate((widget) => widget is TextField && widget.decoration?.labelText == 'Email'),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate((widget) => widget is TextField && widget.decoration?.labelText == 'Password'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('OTP'), findsNothing);
+  });
+
   test('AppStrings provides Arabic and English translations', () {
     const en = AppStrings('en');
     const ar = AppStrings('ar');

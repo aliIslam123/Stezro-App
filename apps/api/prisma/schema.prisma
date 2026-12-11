@@ -28,18 +28,6 @@ model User {
   auditLogs     AuditLog[]
 }
 
-model OtpRequest {
-  id         String    @id @default(cuid())
-  phone      String
-  codeHash   String
-  expiresAt  DateTime
-  attempts   Int       @default(0)
-  verifiedAt DateTime?
-  createdAt  DateTime  @default(now())
-
-  @@index([phone, createdAt])
-}
-
 model DeviceToken {
   id        String   @id @default(cuid())
   userId    String

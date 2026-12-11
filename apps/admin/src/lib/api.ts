@@ -1,4 +1,12 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+function resolveApiBase(): string {
+  if (typeof window === "undefined") {
+    if (process.env.API_INTERNAL_URL) {
+      return new URL("/api/v1", process.env.API_INTERNAL_URL).toString().replace(/\/$/, "");
+    }
+    return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+  }
+  return process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
+}
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
@@ -21,7 +29,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     ...((init.headers as Record<string, string>) ?? {}),
   };
 
-  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const res = await fetch(`${resolveApiBase()}${path}`, { ...init, headers });
   if (res.status === 401 && typeof window !== "undefined" && !path.includes("/auth/login")) {
     clearToken();
     window.location.href = "/login";
@@ -35,5 +43,5 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
 export function getRealtimeUrl(): string {
   const token = getToken();
-  return `${API_BASE}/realtime/stream${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+  return `${resolveApiBase()}/realtime/stream${token ? `?token=${encodeURIComponent(token)}` : ""}`;
 }

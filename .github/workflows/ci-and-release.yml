@@ -33,8 +33,6 @@ jobs:
       DATABASE_URL: postgresql://sterzo:sterzo_ci_password@localhost:5432/sterzo_test?schema=public
       JWT_SECRET: ci-test-jwt-secret-key-at-least-32-chars
       SIGNED_URL_SECRET: ci-test-signed-url-secret
-      DEV_OTP_BYPASS_CODE: "123456"
-      OTP_RESEND_COOLDOWN_SECONDS: "0"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

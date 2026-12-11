@@ -23,8 +23,6 @@ services:
       DATABASE_URL: postgresql://sterzo:${POSTGRES_PASSWORD}@postgres:5432/sterzo_prod?schema=public
       JWT_SECRET: ${JWT_SECRET}
       SIGNED_URL_SECRET: ${SIGNED_URL_SECRET}
-      SMS_PROVIDER: ${SMS_PROVIDER}
-      SMS_API_KEY: ${SMS_API_KEY}
     depends_on:
       - postgres
       - redis

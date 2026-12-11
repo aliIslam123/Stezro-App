@@ -2,150 +2,11 @@ import type { FastifyInstance } from "fastify";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
-import { env } from "../lib/env.js";
-import { authenticate, sha256 } from "../lib/auth.js";
-import { getSmsProvider } from "../lib/sms.js";
+import { authenticate } from "../lib/auth.js";
 import { recordAuditLog } from "../lib/audit.js";
 
-const phoneSchema = z.string().regex(/^\+?[0-9]{10,15}$/, "Invalid mobile number");
-
 export async function authRoutes(app: FastifyInstance) {
-  // 1. Customer OTP Request
-  app.post(
-    "/otp/request",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
-    async (request, reply) => {
-      const body = z.object({ phone: phoneSchema }).parse(request.body);
-      const normalizedPhone = body.phone.startsWith("+") ? body.phone : `+20${body.phone.replace(/^0/, "")}`;
-
-      const recent = await prisma.otpRequest.findFirst({
-        where: { phone: normalizedPhone },
-        orderBy: { createdAt: "desc" },
-      });
-
-      if (recent) {
-        const elapsed = (Date.now() - recent.createdAt.getTime()) / 1000;
-        if (elapsed < env.otpResendCooldownSeconds) {
-          return reply.code(429).send({
-            error: "OTP_COOLDOWN",
-            message: `Please wait ${Math.ceil(env.otpResendCooldownSeconds - elapsed)}s before requesting another OTP`,
-            retryAfterSeconds: Math.ceil(env.otpResendCooldownSeconds - elapsed),
-          });
-        }
-      }
-
-      const code = env.nodeEnv === "production" ? String(Math.floor(100000 + Math.random() * 900000)) : (env.devOtpBypassCode ?? "123456");
-      const expiresAt = new Date(Date.now() + env.otpTtlSeconds * 1000);
-
-      await prisma.otpRequest.create({
-        data: {
-          phone: normalizedPhone,
-          codeHash: sha256(code),
-          expiresAt,
-        },
-      });
-
-      const sms = getSmsProvider();
-      await sms.sendOtp(normalizedPhone, code);
-
-      return {
-        success: true,
-        phone: normalizedPhone,
-        expiresInSeconds: env.otpTtlSeconds,
-        ...(env.nodeEnv !== "production" ? { devOtpHint: code } : {}),
-      };
-    }
-  );
-
-  // 2. Customer OTP Verify
-  app.post("/otp/verify", async (request, reply) => {
-    const body = z
-      .object({
-        phone: phoneSchema,
-        code: z.string().length(6),
-        name: z.string().min(2).optional(),
-      })
-      .parse(request.body);
-
-    const normalizedPhone = body.phone.startsWith("+") ? body.phone : `+20${body.phone.replace(/^0/, "")}`;
-
-    const otp = await prisma.otpRequest.findFirst({
-      where: { phone: normalizedPhone, verifiedAt: null },
-      orderBy: { createdAt: "desc" },
-    });
-
-    if (!otp) {
-      return reply.code(400).send({ error: "OTP_NOT_FOUND", message: "No active OTP request found" });
-    }
-
-    if (otp.expiresAt < new Date()) {
-      return reply.code(400).send({ error: "OTP_EXPIRED", message: "OTP has expired" });
-    }
-
-    if (otp.attempts >= env.otpMaxAttempts) {
-      return reply.code(429).send({ error: "OTP_MAX_ATTEMPTS", message: "Maximum OTP attempts exceeded" });
-    }
-
-    if (sha256(body.code) !== otp.codeHash) {
-      await prisma.otpRequest.update({
-        where: { id: otp.id },
-        data: { attempts: { increment: 1 } },
-      });
-      return reply.code(400).send({ error: "OTP_INVALID", message: "Invalid verification code" });
-    }
-
-    await prisma.otpRequest.update({
-      where: { id: otp.id },
-      data: { verifiedAt: new Date() },
-    });
-
-    let user = await prisma.user.findUnique({
-      where: { phone: normalizedPhone },
-      include: { customer: true },
-    });
-
-    if (!user) {
-      user = await prisma.user.create({
-        data: {
-          name: body.name ?? "STERZO OWNER",
-          phone: normalizedPhone,
-          accountType: "CUSTOMER",
-          customer: { create: {} },
-        },
-        include: { customer: true },
-      });
-    } else if (!user.customer) {
-      const cust = await prisma.customer.create({ data: { userId: user.id } });
-      user.customer = cust;
-    }
-
-    if (user.status !== "ACTIVE") {
-      return reply.code(403).send({ error: "ACCOUNT_SUSPENDED", message: "Account is suspended" });
-    }
-
-    const token = app.jwt.sign({
-      userId: user.id,
-      accountType: "CUSTOMER",
-      customerId: user.customer?.id,
-    });
-
-    return {
-      token,
-      user: {
-        id: user.id,
-        name: user.name,
-        phone: user.phone,
-        email: user.email,
-        accountType: user.accountType,
-        preferredTheme: user.preferredTheme,
-        preferredLocale: user.preferredLocale,
-        pushEnabled: user.pushEnabled,
-        customerId: user.customer?.id,
-      },
-    };
-  });
-
-  // 3. Admin & Partner Login (Email + Password)
+  // 1. Email + Password Login
   app.post("/login", async (request, reply) => {
     const body = z
       .object({
@@ -208,7 +69,7 @@ export async function authRoutes(app: FastifyInstance) {
     };
   });
 
-  // 4. Current User Profile
+  // 2. Current User Profile
   app.get("/me", { preHandler: [authenticate] }, async (request, reply) => {
     const user = await prisma.user.findUnique({
       where: { id: request.user.userId },
@@ -230,7 +91,7 @@ export async function authRoutes(app: FastifyInstance) {
     };
   });
 
-  // 5. Update Preferences / Profile
+  // 3. Update Preferences / Profile
   app.patch("/me", { preHandler: [authenticate] }, async (request) => {
     const body = z
       .object({
@@ -257,7 +118,7 @@ export async function authRoutes(app: FastifyInstance) {
     };
   });
 
-  // 6. Register Device Token (FCM)
+  // 4. Register Device Token (FCM)
   app.post("/device-token", { preHandler: [authenticate] }, async (request) => {
     const body = z
       .object({

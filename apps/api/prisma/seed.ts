@@ -26,6 +26,7 @@ async function main() {
   });
 
   // 2. Customer: Mohamed Sherif
+  const customerPasswordHash = await bcrypt.hash("SterzoCustomer@2026", 10);
   const customerUser = await prisma.user.upsert({
     where: { phone: "+201012345678" },
     update: {},
@@ -33,6 +34,7 @@ async function main() {
       name: "MOHAMED SHERIF",
       phone: "+201012345678",
       email: "m.sherif@example.eg",
+      passwordHash: customerPasswordHash,
       accountType: "CUSTOMER",
       preferredTheme: "dark",
       preferredLocale: "en",
@@ -46,6 +48,12 @@ async function main() {
     },
     include: { customer: true },
   });
+  if (!customerUser.passwordHash) {
+    await prisma.user.update({
+      where: { id: customerUser.id },
+      data: { passwordHash: customerPasswordHash },
+    });
+  }
 
   // 3. Partners
   const partnerPass = await bcrypt.hash("SterzoPartner@2026", 10);
@@ -431,7 +439,7 @@ async function main() {
   console.log("Demo Accounts:");
   console.log("  Admin   : admin@sterzo.eg / SterzoAdmin@2026");
   console.log("  Partner : bavarian@sterzo.eg / SterzoPartner@2026");
-  console.log("  Customer: +201012345678 (OTP: 123456)");
+  console.log("  Customer: m.sherif@example.eg / SterzoCustomer@2026");
   console.log("  Demo QR : STZ-QR-DEMO2026 (Porsche 911 Carrera STZ-000088)");
 }
 

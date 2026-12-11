@@ -11,7 +11,7 @@
 
 ### A. Customer Mobile App
 1. **Splash & Onboarding** (`SplashOnboarding.html`) — Branded dark entrance, 4-pillar onboarding (Your Vehicle, Your Record, Your Advantage, Your Access) with Skip/Continue.
-2. **Authentication & QR Activation** (`AuthQRActivation.html`) — Mobile + OTP, QR scan & server-side vehicle ownership verification, invalid/used/expired QR states, support escalation.
+2. **Authentication & QR Activation** (`AuthQRActivation.html`) — Email/password sign-in, QR scan & server-side vehicle ownership verification, invalid/used/expired QR states, support escalation.
 3. **Garage (Home)** (`GarageHome.html`) — Owner identity (`MOHAMED SHERIF`), `BMW M340i · 2024`, interactive media carousel (hero, exterior, interior, muted-by-default video with poster), verified status (`EVERYTHING IS IN ORDER`), single Next Relevant Event (`Oil Service`), 4 Quick Access cards (`Logbook`, `Pulse`, `Coverage`, `Access`), multi-vehicle selector.
 4. **Sterzo Logbook** (`LogbookHome.html` & `LogbookAddRecord.html`) — Vehicle passport book visual, `STZ-000023`, 12 chapters (`01 Overview` to `12 Chain Record`), Records & Timeline with verification states (`Draft`, `Submitted`, `Under Review`, `Verified`, `Rejected / Needs Update`), and multi-step `Add to Logbook` flow.
 5. **Sterzo Pulse** (`PulseHome.html`) — Calm Pulse Teal waveform, single verified vehicle state, Latest Verified Event, 5 Pulse systems (`Smart Maintenance Calendar`, `Scheduled Check-In`, `Mileage Pulse`, `Warranty & Expiry Wallet`, `Value Preservation Checklist`), and 5 Pulse categories (`Attention`, `Care`, `Coverage`, `Opportunity`, `Ownership`).

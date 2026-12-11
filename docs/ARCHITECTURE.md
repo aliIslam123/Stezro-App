@@ -11,7 +11,7 @@ flowchart TB
     end
 
     subgraph Backend["Centralized REST & Realtime API (Fastify + TypeScript — Port 4000)"]
-        AUTH["Auth & RBAC<br/>(OTP, JWT, Partner Isolation)"]
+        AUTH["Auth & RBAC<br/>(Email/Password, JWT, Partner Isolation)"]
         QR["QR Vehicle Activation"]
         BOOK["Booking Engine<br/>(Slot Locking & Concurrency)"]
         LOG["Logbook & Pulse Engine"]
@@ -89,7 +89,7 @@ erDiagram
    - `Sterzo Pulse`: Proactive ownership intelligence (maintenance calendar, check-ins, mileage, warranty/expiry, value preservation). No fake health scores.
    - `Sterzo Access`: Action layer (Service Bay, Road Ready, Roadside, Parts Desk, Detail Bay, Sterzo Select).
 2. **Authentication & Isolation:**
-   - Customer: Mobile number (`+20...`) + OTP with rate limiting, expiry, attempt limits, and resend cooldown. SMS provider abstracted via `SmsProvider` interface (dev mode logs/returns dev OTP indicator only when `NODE_ENV !== 'production'`).
+   - Customer, admin, and partner: Email + password login with JWT authentication.
    - QR Activation: Cryptographically random single-use token, SHA-256 hashed in DB, expiration & revocation support, server-side ownership binding.
    - Admin: Email + password + JWT with `ADMIN` role.
    - Partner: Email + password + JWT with `PARTNER` role; every query strictly scoped to `req.user.partnerId`.

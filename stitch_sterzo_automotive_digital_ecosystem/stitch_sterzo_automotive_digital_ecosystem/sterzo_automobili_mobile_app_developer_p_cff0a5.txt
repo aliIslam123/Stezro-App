@@ -729,13 +729,11 @@ The NFC and QR system may later redirect into these links.
 
 Recommended V1:
 
-Mobile number + OTP.
+Email + password.
 
 Optional:
 
-Email.
-
-Avoid unnecessary password creation if OTP is used.
+Vehicle activation QR token after sign-in.
 
 Account must be linked to verified vehicle ownership.
 

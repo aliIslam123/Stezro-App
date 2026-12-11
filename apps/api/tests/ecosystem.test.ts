@@ -1,5 +1,6 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import bcrypt from "bcryptjs";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
@@ -18,7 +19,6 @@ describe("STERZO AUTOMOBILI — Core Backend Integration & Security Tests", () =
 
   before(async () => {
     process.env.NODE_ENV = "test";
-    process.env.OTP_RESEND_COOLDOWN_SECONDS = "0";
     app = await buildApp();
     await app.ready();
 
@@ -50,25 +50,36 @@ describe("STERZO AUTOMOBILI — Core Backend Integration & Security Tests", () =
     assert.equal(p2Res.statusCode, 200);
     partner2Token = p2Res.json().token;
 
-    // Customer 1 OTP login
-    await app.inject({ method: "POST", url: "/api/v1/auth/otp/request", payload: { phone: "+201012345678" } });
-    const c1Verify = await app.inject({
+    // Customer 1 email/password login
+    const c1Login = await app.inject({
       method: "POST",
-      url: "/api/v1/auth/otp/verify",
-      payload: { phone: "+201012345678", code: "123456" },
+      url: "/api/v1/auth/login",
+      payload: { email: "m.sherif@example.eg", password: "SterzoCustomer@2026" },
     });
-    assert.equal(c1Verify.statusCode, 200);
-    customerToken = c1Verify.json().token;
+    assert.equal(c1Login.statusCode, 200);
+    customerToken = c1Login.json().token;
 
-    // Customer 2 OTP login
-    await app.inject({ method: "POST", url: "/api/v1/auth/otp/request", payload: { phone: "+201099887766" } });
-    const c2Verify = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/otp/verify",
-      payload: { phone: "+201099887766", code: "123456", name: "OTHER CUSTOMER" },
+    // Customer 2 email/password login
+    const customer2PasswordHash = await bcrypt.hash("AnotherCustomer@2026", 10);
+    await prisma.user.upsert({
+      where: { phone: "+201099887766" },
+      update: { email: "other.customer@sterzo.test", passwordHash: customer2PasswordHash },
+      create: {
+        name: "OTHER CUSTOMER",
+        email: "other.customer@sterzo.test",
+        phone: "+201099887766",
+        passwordHash: customer2PasswordHash,
+        accountType: "CUSTOMER",
+        customer: { create: {} },
+      },
     });
-    assert.equal(c2Verify.statusCode, 200);
-    customer2Token = c2Verify.json().token;
+    const c2Login = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { email: "other.customer@sterzo.test", password: "AnotherCustomer@2026" },
+    });
+    assert.equal(c2Login.statusCode, 200);
+    customer2Token = c2Login.json().token;
 
     // Fetch Garage & Partner metadata
     const garageRes = await app.inject({

@@ -176,53 +176,49 @@ class AuthQrScreen extends ConsumerStatefulWidget {
 }
 
 class _AuthQrScreenState extends ConsumerState<AuthQrScreen> {
-  final _phoneCtrl = TextEditingController(text: '+201012345678');
-  final _otpCtrl = TextEditingController(text: '123456');
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
   final _qrCtrl = TextEditingController();
-  bool _otpSent = false;
   bool _loading = false;
   String? _error;
 
-  Future<void> _requestOtp() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      await ref.read(apiClientProvider).dio.post('/auth/otp/request', data: {'phone': _phoneCtrl.text.trim()});
-      setState(() => _otpSent = true);
-    } catch (e) {
-      setState(() => _error = e.toString());
-    } finally {
-      setState(() => _loading = false);
-    }
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    _qrCtrl.dispose();
+    super.dispose();
   }
 
-  Future<void> _verifyOtp() async {
+  Future<void> _signIn() async {
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final res = await ref.read(apiClientProvider).dio.post('/auth/otp/verify', data: {
-        'phone': _phoneCtrl.text.trim(),
-        'code': _otpCtrl.text.trim(),
+      final res =
+          await ref.read(apiClientProvider).dio.post('/auth/login', data: {
+        'email': _emailCtrl.text.trim(),
+        'password': _passwordCtrl.text,
       });
       final token = res.data['token'] as String;
       await ApiClient.setToken(token);
       ref.read(authTokenProvider.notifier).state = token;
 
       if (_qrCtrl.text.trim().isNotEmpty) {
-        await ref.read(apiClientProvider).dio.post('/vehicle-activation/qr/verify', data: {
+        await ref
+            .read(apiClientProvider)
+            .dio
+            .post('/vehicle-activation/qr/verify', data: {
           'token': _qrCtrl.text.trim(),
         });
       }
       if (!mounted) return;
       context.go('/garage');
     } catch (e) {
-      setState(() => _error = 'Verification failed: $e');
+      if (mounted) setState(() => _error = 'Sign in failed: $e');
     } finally {
-      setState(() => _loading = false);
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -235,9 +231,11 @@ class _AuthQrScreenState extends ConsumerState<AuthQrScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Owner Sign In', style: GoogleFonts.bodoniModa(fontSize: 30, fontWeight: FontWeight.w600)),
+            Text('Owner Sign In',
+                style: GoogleFonts.bodoniModa(
+                    fontSize: 30, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            const Text('Authenticate with your registered Egyptian mobile number and optional delivery QR code.'),
+            const Text('Sign in with your registered email and password.'),
             const SizedBox(height: 24),
             if (_error != null)
               Container(
@@ -247,30 +245,33 @@ class _AuthQrScreenState extends ConsumerState<AuthQrScreen> {
                   color: SterzoColors.error.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+                child: Text(_error!,
+                    style: const TextStyle(color: Colors.redAccent)),
               ),
             TextField(
-              controller: _phoneCtrl,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Mobile Number (+20...)', border: OutlineInputBorder()),
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.username],
+              decoration: const InputDecoration(
+                  labelText: 'Email', border: OutlineInputBorder()),
             ),
             const SizedBox(height: 16),
-            if (_otpSent) ...[
-              TextField(
-                controller: _otpCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: '6-Digit OTP (Dev: 123456)', border: OutlineInputBorder()),
+            TextField(
+              controller: _passwordCtrl,
+              obscureText: true,
+              autofillHints: const [AutofillHints.password],
+              decoration: const InputDecoration(
+                  labelText: 'Password', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _qrCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Optional Vehicle Activation QR Token',
+                border: OutlineInputBorder(),
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _qrCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Optional Vehicle Activation QR Token (e.g. STZ-QR-DEMO2026)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 24),
-            ],
+            ),
+            const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -278,10 +279,12 @@ class _AuthQrScreenState extends ConsumerState<AuthQrScreen> {
                 style: FilledButton.styleFrom(
                   backgroundColor: SterzoColors.champagne,
                   foregroundColor: SterzoColors.darkSurface,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
-                onPressed: _loading ? null : (_otpSent ? _verifyOtp : _requestOtp),
-                child: Text(_loading ? 'Please wait...' : (_otpSent ? 'Verify & Enter Garage' : 'Send OTP Code')),
+                onPressed: _loading ? null : _signIn,
+                child: Text(
+                    _loading ? 'Please wait...' : 'Sign In & Enter Garage'),
               ),
             ),
           ],

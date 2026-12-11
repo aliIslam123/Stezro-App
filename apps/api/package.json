@@ -10,7 +10,7 @@
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "test": "tsx --test tests/ecosystem.test.ts"
+    "test": "tsx --test tests/auth.test.ts tests/ecosystem.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
