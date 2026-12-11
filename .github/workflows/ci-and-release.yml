@@ -54,7 +54,7 @@ jobs:
           java-version: "17"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.27.0"
+          flutter-version: "3.47.8"
           channel: "stable"
       - name: Initialize Android platform & build APK
         working-directory: apps/mobile
@@ -87,13 +87,17 @@ jobs:
   deploy-firebase-hosting:
     runs-on: ubuntu-latest
     needs: api-tests
-    if: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && vars.FIREBASE_PROJECT_ID != '' }}
+    # The secrets context is not allowed in a job-level `if`; check it per step via env instead.
+    if: ${{ vars.FIREBASE_PROJECT_ID != '' }}
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
       - name: Build Admin & Partner Static Exports
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
         env:
           NEXT_PUBLIC_API_URL: ${{ vars.STERZO_API_URL || 'http://localhost:4000/api/v1' }}
         run: |
@@ -102,6 +106,7 @@ jobs:
           npm --prefix apps/partner install
           npm --prefix apps/partner run build
       - name: Deploy to Firebase Hosting
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
