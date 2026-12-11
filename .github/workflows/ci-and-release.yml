@@ -62,6 +62,12 @@ jobs:
           if [ ! -d "android" ]; then
             flutter create . --platforms=android --org eg.sterzo.automobili
           fi
+          # flutter create only grants INTERNET to debug/profile builds; release APKs need it in main.
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          if ! grep -q "android.permission.INTERNET" "$MANIFEST"; then
+            sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$MANIFEST"
+          fi
+          grep -q "android.permission.INTERNET" "$MANIFEST"
           flutter pub get
           flutter test
           flutter build apk --release --build-number=${{ github.run_number }} --dart-define=API_URL=${{ vars.STERZO_API_URL || 'https://stezro-app.vercel.app/api/v1' }}
