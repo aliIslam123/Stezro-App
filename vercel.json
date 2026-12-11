@@ -28,7 +28,8 @@
     "api": {
       "root": "apps/api",
       "framework": "fastify",
-      "buildCommand": "npx prisma generate && npm run build"
+      "entrypoint": "src/server.ts",
+      "buildCommand": "npx prisma generate && npx prisma db push --skip-generate && npx tsx prisma/seed.ts"
     }
   },
   "rewrites": [

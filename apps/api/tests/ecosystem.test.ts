@@ -265,4 +265,74 @@ describe("STERZO AUTOMOBILI — Core Backend Integration & Security Tests", () =
     assert.equal(redeemRes.statusCode, 201);
     assert.ok(redeemRes.json().code.includes("STZ-RWD-"));
   });
+
+  it("supports admin-issued username accounts with a forced password change", async () => {
+    const username = `owner.${Date.now()}`;
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/customers",
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { name: "Issued Owner", username, password: "TempPass#1" },
+    });
+    assert.equal(createRes.statusCode, 201);
+    assert.equal(createRes.json().mustChangePassword, true);
+
+    const firstLogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { username: username.toUpperCase(), password: "TempPass#1" },
+    });
+    assert.equal(firstLogin.statusCode, 200);
+    assert.equal(firstLogin.json().mustChangePassword, true);
+    const token = firstLogin.json().token;
+
+    const wrongCurrent = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/change-password",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { currentPassword: "nope", newPassword: "MyNewPass#2026" },
+    });
+    assert.equal(wrongCurrent.statusCode, 400);
+
+    const changeRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/change-password",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { currentPassword: "TempPass#1", newPassword: "MyNewPass#2026", newUsername: `${username}.x` },
+    });
+    assert.equal(changeRes.statusCode, 200);
+
+    const oldPassword = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { username: `${username}.x`, password: "TempPass#1" },
+    });
+    assert.equal(oldPassword.statusCode, 401);
+
+    const relogin = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { username: `${username}.x`, password: "MyNewPass#2026" },
+    });
+    assert.equal(relogin.statusCode, 200);
+    assert.equal(relogin.json().mustChangePassword, false);
+
+    const duplicate = await app.inject({
+      method: "POST",
+      url: "/api/v1/admin/customers",
+      headers: { authorization: `Bearer ${customerToken}` },
+      payload: { name: "Not Allowed", username: "nobody1", password: "TempPass#1" },
+    });
+    assert.equal(duplicate.statusCode, 403);
+  });
+
+  it("lets seeded accounts sign in with their username", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      payload: { username: "msherif", password: "SterzoCustomer@2026" },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.json().user.username, "msherif");
+  });
 });

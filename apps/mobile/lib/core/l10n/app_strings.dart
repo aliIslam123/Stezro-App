@@ -27,6 +27,7 @@ class AppStrings {
   String get roadside => isAr ? 'المساعدة على الطريق' : 'Roadside Assistance';
   String get theme => isAr ? 'المظهر' : 'Theme';
   String get language => isAr ? 'اللغة' : 'Language';
+  String get changePassword => isAr ? 'تغيير كلمة المرور' : 'Change Password';
   String get signOut => isAr ? 'تسجيل الخروج' : 'Sign Out';
   String get activateVehicle => isAr ? 'تفعيل سيارة بالرمز QR' : 'Activate Vehicle via QR';
 }

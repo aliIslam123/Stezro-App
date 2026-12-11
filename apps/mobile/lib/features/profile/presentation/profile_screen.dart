@@ -104,6 +104,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onTap: () => context.push('/loyalty'),
                 ),
                 const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.password_rounded),
+                  title: Text(s.changePassword),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/account/password'),
+                ),
+                const Divider(height: 1),
                 SwitchListTile(
                   secondary: const Icon(Icons.dark_mode_outlined),
                   title: Text('${s.theme} (Dark Mode)'),

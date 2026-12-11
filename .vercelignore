@@ -1,0 +1,7 @@
+# Legacy standalone serverless adapter; the API is deployed as a Vercel Service (see vercel.json)
+apps/api/api
+apps/api/dist
+apps/api/prisma/dev.db
+apps/mobile
+.firebase
+/*.jpeg

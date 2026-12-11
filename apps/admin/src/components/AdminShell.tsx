@@ -13,11 +13,13 @@ import {
   Moon,
   Languages,
   Radio,
+  Users,
 } from "lucide-react";
 import { clearToken, getRealtimeUrl, getToken } from "@/lib/api";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", labelAr: "نظرة عامة", icon: LayoutDashboard },
+  { href: "/customers", label: "Customer Accounts", labelAr: "حسابات العملاء", icon: Users },
   { href: "/bookings", label: "Bookings & Partners", labelAr: "الحجوزات والشركاء", icon: CalendarCheck },
   { href: "/invoices", label: "Invoices & Loyalty", labelAr: "الفواتير والولاء", icon: FileCheck2 },
   { href: "/fleet", label: "Fleet, QR & Roadside", labelAr: "الأسطول والطوارئ", icon: CarFront },

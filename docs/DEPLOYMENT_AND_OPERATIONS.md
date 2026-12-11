@@ -31,11 +31,26 @@ flutter run
 ```
 
 ## 3. Demo Credentials (Seeded)
-- **Super Admin**: `admin@sterzo.eg` / `SterzoAdmin@2026`
-- **Partner (Bavarian Auto Care)**: `bavarian@sterzo.eg` / `SterzoPartner@2026`
-- **Partner (Roadside Elite)**: `roadside@sterzo.eg` / `SterzoPartner@2026`
-- **Customer (Mohamed Sherif)**: `m.sherif@example.eg` / `SterzoCustomer@2026`
+Sign in with the **username** (email still works as a fallback).
+- **Super Admin**: `admin` / `SterzoAdmin@2026`
+- **Partner (Bavarian Auto Care)**: `bavarian` / `SterzoPartner@2026`
+- **Partner (Roadside Elite)**: `roadside` / `SterzoPartner@2026`
+- **Customer (Mohamed Sherif)**: `msherif` / `SterzoCustomer@2026`
 - **Unactivated Vehicle QR Token**: `STZ-QR-DEMO2026` (Porsche 911 Carrera `STZ-000088`)
+
+### Customer accounts
+Admins create customer logins from **Admin → Customer Accounts** (`POST /api/v1/admin/customers`) with a username and a
+temporary password. The account is flagged `mustChangePassword`; on first sign-in the mobile app forces the owner to set
+their own password (and optionally a new username) via `POST /api/v1/auth/change-password`. Admins can issue a new
+temporary password with `POST /api/v1/admin/users/:userId/reset-password`.
+
+## 3b. Vercel (single project, three services)
+`vercel.json` deploys `admin` (`/`), `partner` (`/partner`) and `api` (`/api/*`) together. Project settings:
+- Framework preset: **Services**; Root Directory: repository root.
+- Environment variables: `DATABASE_URL` (Supabase **session pooler / direct** URL, port 5432 — the build runs
+  `prisma db push` and the idempotent seed), `JWT_SECRET`, `SIGNED_URL_SECRET`, `NODE_ENV=production`.
+- Mobile download page: `/download` (links to `releases/latest/download/sterzo.apk`, built by GitHub Actions).
+  Set the GitHub repository variable `STERZO_API_URL` to `https://<your-vercel-domain>/api/v1` so the APK talks to production.
 
 ## 4. Production Deployment Checklist
 1. Set `NODE_ENV=production` and provision customer email/password credentials securely.

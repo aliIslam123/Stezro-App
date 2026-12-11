@@ -39,7 +39,12 @@ export async function buildApp() {
     timeWindow: "1 minute",
   });
 
-  const publicStorageDir = path.resolve(process.cwd(), "storage/public");
+  // Serverless platforms (Vercel) only allow writes under /tmp.
+  const publicStorageDir = process.env.PUBLIC_STORAGE_DIR
+    ? path.resolve(process.env.PUBLIC_STORAGE_DIR)
+    : process.env.VERCEL
+      ? "/tmp/sterzo/storage/public"
+      : path.resolve(process.cwd(), "storage/public");
   fs.mkdirSync(publicStorageDir, { recursive: true });
   await app.register(fastifyStatic, {
     root: publicStorageDir,

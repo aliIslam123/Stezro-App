@@ -6,8 +6,8 @@ import { apiFetch, setToken } from "@/lib/api";
 
 export default function PartnerLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("bavarian@sterzo.eg");
-  const [password, setPassword] = useState("SterzoPartner@2026");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -18,7 +18,7 @@ export default function PartnerLoginPage() {
     try {
       const res = await apiFetch<{ token: string }>("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password, portal: "PARTNER" }),
+        body: JSON.stringify({ username, password, portal: "PARTNER" }),
       });
       setToken(res.token);
       router.push("/");
@@ -48,12 +48,13 @@ export default function PartnerLoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-champagne-light mb-1.5">
-              Partner Email
+              Username or Email
             </label>
             <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
               required
               className="w-full rounded-xl bg-dark-surface border border-dark-outline px-4 py-2.5 text-sm focus:outline-none focus:border-champagne"
             />
@@ -64,6 +65,7 @@ export default function PartnerLoginPage() {
             </label>
             <input
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

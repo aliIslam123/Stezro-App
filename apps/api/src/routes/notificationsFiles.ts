@@ -14,7 +14,13 @@ const ALLOWED_MIME = new Set([
   "video/mp4",
 ]);
 
-const STORAGE_ROOT = path.resolve(process.cwd(), "storage");
+// Serverless platforms (Vercel) only allow writes under /tmp. Files there are ephemeral:
+// connect object storage (S3/Supabase Storage) before relying on uploads in production.
+const STORAGE_ROOT = process.env.STORAGE_ROOT
+  ? path.resolve(process.env.STORAGE_ROOT)
+  : process.env.VERCEL
+    ? "/tmp/sterzo/storage"
+    : path.resolve(process.cwd(), "storage");
 
 export async function notificationsFilesRoutes(app: FastifyInstance) {
   // 1. Notifications

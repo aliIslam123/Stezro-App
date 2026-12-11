@@ -15,9 +15,10 @@ async function main() {
   const adminPasswordHash = await bcrypt.hash("SterzoAdmin@2026", 10);
   await prisma.user.upsert({
     where: { email: "admin@sterzo.eg" },
-    update: {},
+    update: { username: "admin" },
     create: {
       name: "Sterzo Super Admin",
+      username: "admin",
       email: "admin@sterzo.eg",
       phone: "+201000000001",
       passwordHash: adminPasswordHash,
@@ -29,9 +30,10 @@ async function main() {
   const customerPasswordHash = await bcrypt.hash("SterzoCustomer@2026", 10);
   const customerUser = await prisma.user.upsert({
     where: { phone: "+201012345678" },
-    update: {},
+    update: { username: "msherif" },
     create: {
       name: "MOHAMED SHERIF",
+      username: "msherif",
       phone: "+201012345678",
       email: "m.sherif@example.eg",
       passwordHash: customerPasswordHash,
@@ -60,9 +62,10 @@ async function main() {
 
   const partner1User = await prisma.user.upsert({
     where: { email: "bavarian@sterzo.eg" },
-    update: {},
+    update: { username: "bavarian" },
     create: {
       name: "Bavarian Auto Care",
+      username: "bavarian",
       email: "bavarian@sterzo.eg",
       phone: "+201112223331",
       passwordHash: partnerPass,
@@ -101,9 +104,10 @@ async function main() {
 
   const partner2User = await prisma.user.upsert({
     where: { email: "roadside@sterzo.eg" },
-    update: {},
+    update: { username: "roadside" },
     create: {
       name: "Sterzo Roadside Elite",
+      username: "roadside",
       email: "roadside@sterzo.eg",
       phone: "+201112223332",
       passwordHash: partnerPass,

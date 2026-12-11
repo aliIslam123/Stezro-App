@@ -18,6 +18,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/onboarding', builder: (_, __) => const OnboardingScreen()),
       GoRoute(path: '/auth', builder: (_, __) => const AuthQrScreen()),
+      GoRoute(path: '/change-password', builder: (_, __) => const ChangePasswordScreen()),
+      GoRoute(path: '/account/password', builder: (_, __) => const ChangePasswordScreen(forced: false)),
       GoRoute(path: '/loyalty', builder: (_, __) => const LoyaltyScreen()),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsScreen()),
       ShellRoute(

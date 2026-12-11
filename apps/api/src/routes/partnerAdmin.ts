@@ -300,12 +300,28 @@ export async function partnerAdminRoutes(app: FastifyInstance) {
       where: q
         ? {
             user: {
-              OR: [{ name: { contains: q } }, { phone: { contains: q } }, { email: { contains: q } }],
+              OR: [
+                { name: { contains: q } },
+                { username: { contains: q.toLowerCase() } },
+                { phone: { contains: q } },
+                { email: { contains: q } },
+              ],
             },
           }
         : undefined,
       include: {
-        user: { select: { id: true, name: true, phone: true, email: true, status: true, createdAt: true } },
+        user: {
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            phone: true,
+            email: true,
+            status: true,
+            mustChangePassword: true,
+            createdAt: true,
+          },
+        },
         ownerships: { where: { ownershipStatus: "ACTIVE" }, include: { vehicle: true } },
         _count: { select: { bookings: true, invoices: true } },
       },
@@ -325,6 +341,85 @@ export async function partnerAdminRoutes(app: FastifyInstance) {
       entityId: userId,
     });
     return updated;
+  });
+
+  // Admin issues a username + temporary password; the customer must change it on first login.
+  app.post("/admin/customers", { preHandler: [requireRole("ADMIN")] }, async (request, reply) => {
+    const body = z
+      .object({
+        name: z.string().min(2),
+        username: z.string().regex(/^[a-zA-Z0-9._-]{3,32}$/, "Username: 3-32 letters, numbers, dots, dashes or underscores"),
+        password: z.string().min(6),
+        phone: z.string().min(6).optional(),
+        email: z.string().email().optional(),
+        city: z.string().optional(),
+      })
+      .parse(request.body);
+
+    const username = body.username.trim().toLowerCase();
+    const conflict = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { username },
+          { email: username },
+          ...(body.email ? [{ email: body.email.toLowerCase() }] : []),
+          ...(body.phone ? [{ phone: body.phone }] : []),
+        ],
+      },
+    });
+    if (conflict) {
+      return reply.code(409).send({ error: "ACCOUNT_EXISTS", message: "Username, email or phone is already in use" });
+    }
+
+    const user = await prisma.user.create({
+      data: {
+        name: body.name,
+        username,
+        phone: body.phone,
+        email: body.email?.toLowerCase(),
+        passwordHash: await bcrypt.hash(body.password, 10),
+        mustChangePassword: true,
+        accountType: "CUSTOMER",
+        customer: { create: { city: body.city } },
+      },
+      include: { customer: true },
+    });
+
+    await recordAuditLog({
+      actorId: request.user.userId,
+      action: "CUSTOMER_ACCOUNT_CREATED",
+      entityType: "User",
+      entityId: user.id,
+      afterData: { username },
+    });
+
+    return reply.code(201).send({
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      customerId: user.customer?.id,
+      mustChangePassword: user.mustChangePassword,
+    });
+  });
+
+  // Admin resets any account to a new temporary password (forces a change on next login).
+  app.post("/admin/users/:userId/reset-password", { preHandler: [requireRole("ADMIN")] }, async (request, reply) => {
+    const { userId } = request.params as { userId: string };
+    const body = z.object({ password: z.string().min(6) }).parse(request.body);
+    const existing = await prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) return reply.code(404).send({ error: "NOT_FOUND", message: "User not found" });
+
+    await prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: await bcrypt.hash(body.password, 10), mustChangePassword: true },
+    });
+    await recordAuditLog({
+      actorId: request.user.userId,
+      action: "PASSWORD_RESET_BY_ADMIN",
+      entityType: "User",
+      entityId: userId,
+    });
+    return { success: true, username: existing.username, mustChangePassword: true };
   });
 
   app.get("/admin/vehicles", { preHandler: [requireRole("ADMIN")] }, async () => {
