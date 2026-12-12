@@ -170,7 +170,7 @@ export default function AdminCustomersPage() {
               <button
                 type="button"
                 onClick={() => setPassword(generateTempPassword())}
-                className="text-xs font-semibold px-3 rounded-xl border border-light-outline dark:border-dark-outline hover:border-champagne"
+                className="shrink-0 text-xs font-semibold px-3 rounded-xl border border-light-outline dark:border-dark-outline hover:border-champagne"
               >
                 New
               </button>
@@ -184,16 +184,16 @@ export default function AdminCustomersPage() {
         </form>
 
         <div className="rounded-2xl border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card p-5 space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h2 className="font-bold text-base">All Customers ({items.length})</h2>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 load();
               }}
-              className="flex gap-2"
+              className="flex gap-2 w-full sm:w-auto"
             >
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, username, phone" className={inputClass} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, username, phone" className={`${inputClass} min-w-0 flex-1`} />
               <button type="submit" className="text-xs font-semibold px-3 rounded-xl border border-light-outline dark:border-dark-outline hover:border-champagne">
                 Search
               </button>
