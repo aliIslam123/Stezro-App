@@ -108,7 +108,7 @@ export default function AdminCustomersPage() {
     <AdminShell>
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold">Customer Accounts</h1>
+          <h1 className="text-xl md:text-2xl font-bold">Customer Accounts</h1>
           <p className="text-sm text-[#4F5451] dark:text-champagne-light">
             Issue a username and temporary password to each owner. They must choose their own password the first time
             they sign in to the mobile app.

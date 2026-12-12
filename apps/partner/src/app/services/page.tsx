@@ -88,7 +88,7 @@ export default function PartnerServicesPage() {
     <PartnerShell>
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold">Active Services, Quotations & Invoice Upload</h1>
+          <h1 className="text-xl md:text-2xl font-bold">Active Services, Quotations & Invoice Upload</h1>
           <p className="text-sm text-[#4F5451] dark:text-champagne-light">
             Update bay progress, issue post-inspection quotations, and upload completed invoices for Admin verification.
           </p>

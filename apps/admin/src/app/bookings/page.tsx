@@ -82,7 +82,7 @@ export default function AdminBookingsPartnersPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">Bookings & Partner Network</h1>
+            <h1 className="text-xl md:text-2xl font-bold">Bookings & Partner Network</h1>
             <p className="text-sm text-[#4F5451] dark:text-champagne-light">
               Monitor live reservations across all certified partners and branches.
             </p>

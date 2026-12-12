@@ -83,7 +83,7 @@ export default function PartnerAvailabilityPage() {
     <PartnerShell>
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold">Calendar & Availability Engine</h1>
+          <h1 className="text-xl md:text-2xl font-bold">Calendar & Availability Engine</h1>
           <p className="text-sm text-[#4F5451] dark:text-champagne-light">
             Customers can only request slots published from your branch rules.
           </p>

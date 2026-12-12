@@ -16,12 +16,12 @@ export default function AdminLoginPage() {
     setError("");
     setLoading(true);
     try {
-      const res = await apiFetch<{ token: string }>("/auth/login", {
+      const res = await apiFetch<{ token: string; mustChangePassword?: boolean }>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ username, password, portal: "ADMIN" }),
       });
       setToken(res.token);
-      router.push("/");
+      router.push(res.mustChangePassword ? "/account" : "/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -30,8 +30,8 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-dark-surface text-[#F4F5F2] p-6">
-      <div className="w-full max-w-md rounded-2xl border border-dark-outline bg-dark-surface-card p-8 space-y-6">
+    <div className="min-h-screen flex items-center justify-center bg-dark-surface text-[#F4F5F2] p-4 sm:p-6">
+      <div className="w-full max-w-md rounded-2xl border border-dark-outline bg-dark-surface-card p-6 sm:p-8 space-y-6">
         <div className="text-center space-y-2">
           <div className="font-display text-2xl tracking-wider text-champagne">STERZO AUTOMOBILI</div>
           <div className="text-xs font-mono uppercase tracking-[0.25em] text-champagne-light">
@@ -56,7 +56,7 @@ export default function AdminLoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
-              className="w-full rounded-xl bg-dark-surface border border-dark-outline px-4 py-2.5 text-sm focus:outline-none focus:border-champagne"
+              className="w-full rounded-xl bg-dark-surface border border-dark-outline px-4 py-3 text-base md:text-sm focus:outline-none focus:border-champagne"
             />
           </div>
           <div>
@@ -69,7 +69,7 @@ export default function AdminLoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full rounded-xl bg-dark-surface border border-dark-outline px-4 py-2.5 text-sm focus:outline-none focus:border-champagne"
+              className="w-full rounded-xl bg-dark-surface border border-dark-outline px-4 py-3 text-base md:text-sm focus:outline-none focus:border-champagne"
             />
           </div>
           <button

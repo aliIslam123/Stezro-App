@@ -67,7 +67,7 @@ export default function PartnerOverviewPage() {
     <PartnerShell>
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold">Partner Operations & Incoming Requests</h1>
+          <h1 className="text-xl md:text-2xl font-bold">Partner Operations & Incoming Requests</h1>
           <p className="text-sm text-[#4F5451] dark:text-champagne-light mt-1">
             Confirm or reschedule customer service requests in real time.
           </p>

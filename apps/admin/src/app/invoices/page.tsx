@@ -89,7 +89,7 @@ export default function AdminInvoicesLoyaltyPage() {
     <AdminShell>
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold">Invoice Verification & Loyalty Engine</h1>
+          <h1 className="text-xl md:text-2xl font-bold">Invoice Verification & Loyalty Engine</h1>
           <p className="text-sm text-[#4F5451] dark:text-champagne-light">
             Points are calculated and credited to the immutable ledger only after Admin approval.
           </p>

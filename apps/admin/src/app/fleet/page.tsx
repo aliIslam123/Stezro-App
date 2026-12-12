@@ -105,7 +105,7 @@ export default function AdminFleetOperationsPage() {
     <AdminShell>
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold">Fleet, QR Activation, Logbook & Roadside</h1>
+          <h1 className="text-xl md:text-2xl font-bold">Fleet, QR Activation, Logbook & Roadside</h1>
           <p className="text-sm text-[#4F5451] dark:text-champagne-light">
             Manage vehicle identities, generate single-use activation QR codes, and verify logbook entries.
           </p>

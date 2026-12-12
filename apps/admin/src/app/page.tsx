@@ -60,7 +60,7 @@ export default function AdminOverviewPage() {
     <AdminShell>
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Executive Overview</h1>
+          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Executive Overview</h1>
           <p className="text-sm text-[#4F5451] dark:text-champagne-light mt-1">
             Live telemetry from the centralized STERZO AUTOMOBILI ecosystem.
           </p>
