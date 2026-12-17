@@ -29,7 +29,7 @@
       "root": "apps/api",
       "framework": "fastify",
       "entrypoint": "src/server.ts",
-      "buildCommand": "npx prisma generate && npx prisma db push --skip-generate && npx tsx prisma/seed.ts"
+      "buildCommand": "npx prisma generate && DATABASE_URL=\"${DIRECT_URL:-$DATABASE_URL}\" npx prisma db push --skip-generate && DATABASE_URL=\"${DIRECT_URL:-$DATABASE_URL}\" npx tsx prisma/seed.ts"
     }
   },
   "rewrites": [
