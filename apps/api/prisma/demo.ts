@@ -442,10 +442,12 @@ export async function seedDemo() {
             orderBy: [{ slotDate: "asc" }, { startTime: "asc" }],
           });
     const past = daysAgo === undefined ? undefined : inDays(-daysAgo);
+    // Looked up before the transaction: on Vercel the client has one connection, held by the transaction.
+    const serviceId = await service(routeKey);
     await prisma.$transaction(async (tx) => {
       await tx.booking.create({
         data: {
-          id: bookingId, reference: `BK-D${id.toUpperCase()}`, customerId, vehicleId: v, partnerId: p.id, branchId: p.branchId, serviceId: await service(routeKey), status,
+          id: bookingId, reference: `BK-D${id.toUpperCase()}`, customerId, vehicleId: v, partnerId: p.id, branchId: p.branchId, serviceId, status,
           slotId: slot?.id, mode: price && slot ? "INSTANT" : "REQUEST", priceEgp: price ?? null,
           preferredDate: slot?.slotDate ?? past?.toISOString().slice(0, 10) ?? "", preferredTime: slot?.startTime ?? (past ? "11:00" : ""),
           createdAt: past ?? new Date(now - 3 * 3_600_000), ...rest,
