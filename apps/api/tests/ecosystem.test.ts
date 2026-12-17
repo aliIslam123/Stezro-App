@@ -1,100 +1,68 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import bcrypt from "bcryptjs";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
 import { prisma } from "../src/lib/prisma.js";
+import { pointsFor, type Rule } from "../src/lib/points.js";
 
-describe("STERZO AUTOMOBILI — Core Backend Integration & Security Tests", () => {
+/** Runs against a seeded database. Each test builds what it changes, so the suite can run again. */
+describe("Sterzo API", () => {
   let app: FastifyInstance;
-  let adminToken: string;
-  let partnerToken: string;
-  let partner2Token: string;
-  let customerToken: string;
-  let customer2Token: string;
+  const token: Record<string, string> = {};
+  const run = Date.now().toString(36);
   let bmwId: string;
-  let partner1Id: string;
-  let branch1Id: string;
-  let serviceId: string;
+  let partnerId: string;
+  let branchId: string;
+  let ownerUserId: string;
+
+  type Method = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  async function call(who: string | null, method: Method, url: string, payload?: object, headers: Record<string, string> = {}) {
+    const res = await app.inject({
+      method,
+      url: `/api/v1${url}`,
+      payload,
+      headers: { ...(who ? { authorization: `Bearer ${token[who] ?? who}` } : {}), ...headers },
+    });
+    return { status: res.statusCode, body: res.json() };
+  }
+  async function login(username: string, password: string) {
+    return call(null, "POST", "/auth/login", { username, password });
+  }
+  const PDF = Buffer.from("%PDF-1.4 test");
+  async function upload(who: string, data = PDF, type = "application/pdf") {
+    const boundary = "sterzo";
+    const payload = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="x"\r\nContent-Type: ${type}\r\n\r\n`),
+      data,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/v1/files/upload",
+      payload,
+      headers: { authorization: `Bearer ${token[who]}`, "content-type": `multipart/form-data; boundary=${boundary}` },
+    });
+    return { status: res.statusCode, body: res.json() };
+  }
 
   before(async () => {
-    process.env.NODE_ENV = "test";
     app = await buildApp();
     await app.ready();
-
-    // Login Admin
-    const adminRes = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { email: "admin@sterzo.eg", password: "SterzoAdmin@2026", portal: "ADMIN" },
-    });
-    assert.equal(adminRes.statusCode, 200);
-    adminToken = adminRes.json().token;
-
-    // Login Partner 1
-    const p1Res = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { email: "bavarian@sterzo.eg", password: "SterzoPartner@2026", portal: "PARTNER" },
-    });
-    assert.equal(p1Res.statusCode, 200);
-    partnerToken = p1Res.json().token;
-    partner1Id = p1Res.json().user.partnerId;
-
-    // Login Partner 2
-    const p2Res = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { email: "roadside@sterzo.eg", password: "SterzoPartner@2026", portal: "PARTNER" },
-    });
-    assert.equal(p2Res.statusCode, 200);
-    partner2Token = p2Res.json().token;
-
-    // Customer 1 email/password login
-    const c1Login = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { email: "m.sherif@example.eg", password: "SterzoCustomer@2026" },
-    });
-    assert.equal(c1Login.statusCode, 200);
-    customerToken = c1Login.json().token;
-
-    // Customer 2 email/password login
-    const customer2PasswordHash = await bcrypt.hash("AnotherCustomer@2026", 10);
-    await prisma.user.upsert({
-      where: { phone: "+201099887766" },
-      update: { email: "other.customer@sterzo.test", passwordHash: customer2PasswordHash },
-      create: {
-        name: "OTHER CUSTOMER",
-        email: "other.customer@sterzo.test",
-        phone: "+201099887766",
-        passwordHash: customer2PasswordHash,
-        accountType: "CUSTOMER",
-        customer: { create: {} },
-      },
-    });
-    const c2Login = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { email: "other.customer@sterzo.test", password: "AnotherCustomer@2026" },
-    });
-    assert.equal(c2Login.statusCode, 200);
-    customer2Token = c2Login.json().token;
-
-    // Fetch Garage & Partner metadata
-    const garageRes = await app.inject({
-      method: "GET",
-      url: "/api/v1/garage",
-      headers: { authorization: `Bearer ${customerToken}` },
-    });
-    bmwId = garageRes.json().vehicles[0].id;
-
-    const partnersRes = await app.inject({ method: "GET", url: "/api/v1/partners" });
-    const p1 = partnersRes.json().items.find((p: { id: string }) => p.id === partner1Id);
-    branch1Id = p1.branches[0].id;
-
-    const servicesRes = await app.inject({ method: "GET", url: "/api/v1/services" });
-    serviceId = servicesRes.json().items[0].id;
+    for (const [who, username, password] of [
+      ["admin", "admin", "SterzoAdmin@2026"],
+      ["partner", "bavarian", "SterzoPartner@2026"],
+      ["roadside", "roadside", "SterzoPartner@2026"],
+      ["owner", "msherif", "SterzoCustomer@2026"],
+      ["other", "kadel", "SterzoCustomer@2026"],
+    ]) {
+      const res = await login(username, password);
+      assert.equal(res.status, 200, `${username} can sign in`);
+      token[who] = res.body.token;
+      if (who === "partner") partnerId = res.body.user.partnerId;
+      if (who === "owner") ownerUserId = res.body.user.id;
+    }
+    bmwId = (await prisma.vehicle.findUniqueOrThrow({ where: { sterzoId: "STZ-000023" } })).id;
+    branchId = (await prisma.partnerBranch.findFirstOrThrow({ where: { partnerId } })).id;
   });
 
   after(async () => {
@@ -102,237 +70,268 @@ describe("STERZO AUTOMOBILI — Core Backend Integration & Security Tests", () =
     await prisma.$disconnect();
   });
 
-  it("enforces vehicle ownership authorization (Customer 2 cannot view Customer 1 vehicle)", async () => {
-    const res = await app.inject({
-      method: "GET",
-      url: `/api/v1/vehicles/${bmwId}`,
-      headers: { authorization: `Bearer ${customer2Token}` },
+  const service = (routeKey: string) => prisma.serviceCatalog.findFirstOrThrow({ where: { routeKey } });
+  async function slot(date: string, time: string) {
+    const data = { capacity: 1, reservedCount: 0, status: "AVAILABLE" };
+    return prisma.bookingSlot.upsert({
+      where: { branchId_slotDate_startTime: { branchId, slotDate: date, startTime: time } },
+      update: data,
+      create: { ...data, partnerId, branchId, slotDate: date, startTime: time, endTime: "23:59" },
     });
-    assert.equal(res.statusCode, 403);
-    assert.equal(res.json().error, "VEHICLE_ACCESS_DENIED");
+  }
+
+  it("keeps one owner's vehicle private from another", async () => {
+    for (const path of ["logbook", "pulse", "coverage", "edition"]) {
+      const res = await call("other", "GET", `/vehicles/${bmwId}/${path}`);
+      assert.equal(res.status, 403);
+      assert.equal(res.body.error, "VEHICLE_ACCESS_DENIED");
+    }
   });
 
-  it("activates a vehicle via QR token and prevents replay attacks", async () => {
-    const genRes = await app.inject({
-      method: "POST",
-      url: "/api/v1/vehicle-activation/admin/qr/generate",
-      headers: { authorization: `Bearer ${adminToken}` },
-      payload: { vehicleId: bmwId, expiresInDays: 7 },
-    });
-    assert.equal(genRes.statusCode, 200);
-    const { rawToken } = genRes.json();
+  it("shows the garage with signed media and no internal fields", async () => {
+    const { status, body } = await call("owner", "GET", "/garage");
+    assert.equal(status, 200);
+    const car = body.vehicles.find((v: { sterzoId: string }) => v.sterzoId === "STZ-000023");
+    assert.ok(car.photos.length >= 2);
+    assert.match(car.photos[0].url, /^\/api\/v1\/files\/signed\//);
+    const photo = await app.inject({ method: "GET", url: car.photos[0].url });
+    assert.equal(photo.headers["content-type"], "image/jpeg");
+    const film = await app.inject({ method: "GET", url: car.film.url, headers: { range: "bytes=0-99" } });
+    assert.equal(film.statusCode, 206);
+    assert.equal(film.rawPayload.length, 100);
 
-    const act1 = await app.inject({
-      method: "POST",
-      url: "/api/v1/vehicle-activation/qr/verify",
-      headers: { authorization: `Bearer ${customerToken}` },
-      payload: { token: rawToken },
-    });
-    assert.equal(act1.statusCode, 200);
-    assert.equal(act1.json().activated, true);
-
-    const act2 = await app.inject({
-      method: "POST",
-      url: "/api/v1/vehicle-activation/qr/verify",
-      headers: { authorization: `Bearer ${customer2Token}` },
-      payload: { token: rawToken },
-    });
-    assert.equal(act2.statusCode, 409);
-    assert.equal(act2.json().error, "QR_ALREADY_USED");
+    const partners = await call("owner", "GET", "/partners");
+    assert.equal("commissionPct" in partners.body.items[0], false);
   });
 
-  it("prevents double booking on a capacity-1 slot and enforces partner isolation", async () => {
-    const testDate = "2027-01-15";
-    const slot = await prisma.bookingSlot.upsert({
-      where: { branchId_slotDate_startTime: { branchId: branch1Id, slotDate: testDate, startTime: "10:00" } },
-      update: { capacity: 1, reservedCount: 0, status: "AVAILABLE" },
-      create: {
-        partnerId: partner1Id,
-        branchId: branch1Id,
-        slotDate: testDate,
-        startTime: "10:00",
-        endTime: "11:00",
-        capacity: 1,
-        reservedCount: 0,
-        status: "AVAILABLE",
-      },
-    });
-
-    const bk1 = await app.inject({
-      method: "POST",
-      url: "/api/v1/bookings",
-      headers: { authorization: `Bearer ${customerToken}` },
-      payload: {
-        vehicleId: bmwId,
-        partnerId: partner1Id,
-        branchId: branch1Id,
-        serviceId,
-        slotId: slot.id,
-        idempotencyKey: `idem-${Date.now()}`,
-      },
-    });
-    assert.equal(bk1.statusCode, 201);
-    const bookingId = bk1.json().id;
-
-    const bk2 = await app.inject({
-      method: "POST",
-      url: "/api/v1/bookings",
-      headers: { authorization: `Bearer ${customerToken}` },
-      payload: {
-        vehicleId: bmwId,
-        partnerId: partner1Id,
-        branchId: branch1Id,
-        serviceId,
-        slotId: slot.id,
-      },
-    });
-    assert.equal(bk2.statusCode, 409);
-    assert.equal(bk2.json().error, "SLOT_UNAVAILABLE");
-
-    // Partner 2 cannot confirm Partner 1's booking
-    const p2Confirm = await app.inject({
-      method: "PATCH",
-      url: `/api/v1/bookings/${bookingId}/status`,
-      headers: { authorization: `Bearer ${partner2Token}` },
-      payload: { status: "CONFIRMED" },
-    });
-    assert.equal(p2Confirm.statusCode, 403);
-
-    // Partner 1 confirms the booking
-    const p1Confirm = await app.inject({
-      method: "PATCH",
-      url: `/api/v1/bookings/${bookingId}/status`,
-      headers: { authorization: `Bearer ${partnerToken}` },
-      payload: { status: "CONFIRMED" },
-    });
-    assert.equal(p1Confirm.statusCode, 200);
-    assert.equal(p1Confirm.json().status, "CONFIRMED");
+  it("has no public way to claim a vehicle", async () => {
+    const res = await call("other", "POST", "/vehicle-activation/qr/verify", { token: "STZ-QR-DEMO2026" });
+    assert.equal(res.status, 404);
+    assert.equal((await call(null, "GET", "/partners")).status, 401);
   });
 
-  it("verifies invoices only via Admin, credits points once, and redeems rewards atomically", async () => {
-    const invNum = `INV-${Date.now()}`;
-    const uploadRes = await app.inject({
-      method: "POST",
-      url: "/api/v1/invoices",
-      headers: { authorization: `Bearer ${partnerToken}` },
-      payload: {
-        vehicleId: bmwId,
-        providerName: "Bavarian Auto Care",
-        invoiceNumber: invNum,
-        invoiceDate: "2026-12-09",
-        amountEgp: 5000,
-        serviceCategory: "SERVICE_BAY",
-        filePath: "private/test-invoice.pdf",
-      },
-    });
-    assert.equal(uploadRes.statusCode, 201);
-    const invoiceId = uploadRes.json().id;
+  it("gives the last place in a slot to one customer only, at the published price", async () => {
+    const { id: serviceId } = await service("ROUTINE");
+    const s = await slot("2031-01-15", "10:00");
+    const body = { vehicleId: bmwId, partnerId, branchId, serviceId, slotId: s.id };
+    const wrongPrice = await call("owner", "POST", "/bookings", { ...body, expectedPriceEgp: 1 });
+    assert.equal(wrongPrice.body.error, "PRICE_CHANGED");
 
-    const partnerReview = await app.inject({
-      method: "POST",
-      url: `/api/v1/invoices/${invoiceId}/review`,
-      headers: { authorization: `Bearer ${partnerToken}` },
-      payload: { decision: "VERIFIED" },
-    });
-    assert.equal(partnerReview.statusCode, 403);
+    const results = await Promise.all([call("owner", "POST", "/bookings", body), call("owner", "POST", "/bookings", body)]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
+    const won = results.find((r) => r.status === 201)!.body;
+    assert.equal(won.status, "CONFIRMED");
 
-    const adminReview = await app.inject({
-      method: "POST",
-      url: `/api/v1/invoices/${invoiceId}/review`,
-      headers: { authorization: `Bearer ${adminToken}` },
-      payload: { decision: "VERIFIED", notes: "Verified receipt" },
-    });
-    assert.equal(adminReview.statusCode, 200);
-    assert.equal(adminReview.json().ledgerEntry.points, 500);
-
-    const duplicateReview = await app.inject({
-      method: "POST",
-      url: `/api/v1/invoices/${invoiceId}/review`,
-      headers: { authorization: `Bearer ${adminToken}` },
-      payload: { decision: "VERIFIED" },
-    });
-    assert.equal(duplicateReview.statusCode, 409);
-
-    const rewardsRes = await app.inject({ method: "GET", url: "/api/v1/rewards" });
-    const reward = rewardsRes.json().items.find((r: { pointsRequired: number }) => r.pointsRequired === 500);
-    assert.ok(reward);
-
-    const redeemRes = await app.inject({
-      method: "POST",
-      url: `/api/v1/rewards/${reward.id}/redeem`,
-      headers: { authorization: `Bearer ${customerToken}` },
-    });
-    assert.equal(redeemRes.statusCode, 201);
-    assert.ok(redeemRes.json().code.includes("STZ-RWD-"));
+    assert.equal((await call("roadside", "PATCH", `/bookings/${won.id}/status`, { status: "CHECKED_IN" })).status, 403);
+    assert.equal((await call("owner", "PATCH", `/bookings/${won.id}/status`, { status: "CANCELLED" })).status, 200);
+    const freed = await prisma.bookingSlot.findUniqueOrThrow({ where: { id: s.id } });
+    assert.deepEqual([freed.reservedCount, freed.status], [0, "AVAILABLE"]);
   });
 
-  it("supports admin-issued username accounts with a forced password change", async () => {
-    const username = `owner.${Date.now()}`;
-    const createRes = await app.inject({
-      method: "POST",
-      url: "/api/v1/admin/customers",
-      headers: { authorization: `Bearer ${adminToken}` },
-      payload: { name: "Issued Owner", username, password: "TempPass#1" },
-    });
-    assert.equal(createRes.statusCode, 201);
-    assert.equal(createRes.json().mustChangePassword, true);
+  it("takes a quote request to completion and updates logbook, invoice, wallet and Pulse", async () => {
+    const { id: serviceId } = await service("SPECIALIST");
+    const created = await call("owner", "POST", "/bookings", { vehicleId: bmwId, partnerId, branchId, serviceId, notes: run });
+    assert.equal(created.body.status, "PENDING_PARTNER_CONFIRMATION");
+    const id = created.body.id;
+    assert.equal((await call("partner", "PATCH", `/bookings/${id}/status`, { status: "CONFIRMED" })).body.error, "PROPOSAL_REQUIRED");
+    await call("partner", "POST", `/bookings/${id}/propose`, { date: "2031-02-03", startTime: "12:00", priceEgp: 4000 });
+    const accepted = await call("owner", "POST", `/bookings/${id}/proposal/accept`);
+    assert.deepEqual([accepted.body.status, accepted.body.priceEgp], ["CONFIRMED", 4000]);
 
-    const firstLogin = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { username: username.toUpperCase(), password: "TempPass#1" },
-    });
-    assert.equal(firstLogin.statusCode, 200);
-    assert.equal(firstLogin.json().mustChangePassword, true);
-    const token = firstLogin.json().token;
+    await call("partner", "PATCH", `/bookings/${id}/status`, { status: "IN_PROGRESS" });
+    const over = await call("partner", "POST", `/bookings/${id}/complete`, { finalAmountEgp: 5000 });
+    assert.equal(over.body.error, "PRICE_NEEDS_APPROVAL");
+    await call("partner", "POST", `/bookings/${id}/quotation`, { amountEgp: 5000, description: "Extra hose" });
+    await call("owner", "PATCH", `/bookings/${id}/quotation/respond`, { decision: "CUSTOMER_APPROVED" });
 
-    const wrongCurrent = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/change-password",
-      headers: { authorization: `Bearer ${token}` },
-      payload: { currentPassword: "nope", newPassword: "MyNewPass#2026" },
-    });
-    assert.equal(wrongCurrent.statusCode, 400);
+    const { mileage } = await prisma.vehicle.findUniqueOrThrow({ where: { id: bmwId } });
+    const invoicePath = (await upload("partner")).body.filePath;
+    const payload = {
+      finalAmountEgp: 5000, mileage: mileage + 10, summary: "Done", invoiceNumber: `T-${run}`, invoicePath,
+      warranty: { type: "OTHER", title: `Hose ${run}`, months: 12 }, nextServiceKm: 10000,
+    };
+    const done = await Promise.all([1, 2].map(() => call("partner", "POST", `/bookings/${id}/complete`, payload)));
+    assert.equal(done.filter((r) => r.status === 200).length, 1, "completes once");
 
-    const changeRes = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/change-password",
-      headers: { authorization: `Bearer ${token}` },
-      payload: { currentPassword: "TempPass#1", newPassword: "MyNewPass#2026", newUsername: `${username}.x` },
-    });
-    assert.equal(changeRes.statusCode, 200);
-
-    const oldPassword = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { username: `${username}.x`, password: "TempPass#1" },
-    });
-    assert.equal(oldPassword.statusCode, 401);
-
-    const relogin = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { username: `${username}.x`, password: "MyNewPass#2026" },
-    });
-    assert.equal(relogin.statusCode, 200);
-    assert.equal(relogin.json().mustChangePassword, false);
-
-    const duplicate = await app.inject({
-      method: "POST",
-      url: "/api/v1/admin/customers",
-      headers: { authorization: `Bearer ${customerToken}` },
-      payload: { name: "Not Allowed", username: "nobody1", password: "TempPass#1" },
-    });
-    assert.equal(duplicate.statusCode, 403);
+    const logbook = await call("owner", "GET", `/vehicles/${bmwId}/logbook`);
+    assert.ok(logbook.body.records.some((r: { id: string; state: string }) => r.id === `rec_booking:${id}` && r.state === "SUBMITTED"));
+    assert.equal(logbook.body.vehicle.mileage, mileage + 10);
+    assert.equal(await prisma.invoice.count({ where: { bookingId: id } }), 1);
+    const wallet = await call("owner", "GET", `/vehicles/${bmwId}/coverage`);
+    assert.ok(wallet.body.items.some((c: { title: string; state: string }) => c.title === `Hose ${run}` && c.state === "ACTIVE"));
+    const next = await prisma.maintenanceEvent.findUniqueOrThrow({ where: { id: `next_booking:${id}` } });
+    assert.equal(next.dueMileage, mileage + 10 + 10000);
   });
 
-  it("lets seeded accounts sign in with their username", async () => {
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/login",
-      payload: { username: "msherif", password: "SterzoCustomer@2026" },
-    });
-    assert.equal(res.statusCode, 200);
-    assert.equal(res.json().user.username, "msherif");
+  it("keeps the accepted mileage when a lower reading arrives", async () => {
+    const before = (await prisma.vehicle.findUniqueOrThrow({ where: { id: bmwId } })).mileage;
+    const res = await call("owner", "POST", `/vehicles/${bmwId}/mileage`, { mileage: before - 500 });
+    assert.equal(res.body.status, "CONFLICT");
+    assert.equal(res.body.mileage, before);
+    const reading = await prisma.mileageReading.findFirstOrThrow({ where: { vehicleId: bmwId, status: "CONFLICT" }, orderBy: { recordedAt: "desc" } });
+    assert.equal((await call("owner", "POST", `/admin/mileage/${reading.id}/review`, { decision: "ACCEPT" })).status, 403);
+    assert.equal((await call("admin", "POST", `/admin/mileage/${reading.id}/review`, { decision: "REJECT" })).status, 200);
+  });
+
+  it("credits points once, only after admin approval, and lets a partner use a voucher once", async () => {
+    const filePath = (await upload("owner")).body.filePath;
+    const invoice = {
+      vehicleId: bmwId, providerName: "Bavarian Auto Care", invoiceNumber: `INV-${run}`, invoiceDate: "2026-12-09",
+      amountEgp: 100000, serviceCategory: "SERVICE_BAY",
+    };
+    assert.equal((await call("owner", "POST", "/invoices", { ...invoice, filePath: "private/u_someone/x.pdf" })).body.error, "INVALID_FILE");
+    const created = await call("owner", "POST", "/invoices", { ...invoice, filePath });
+    assert.equal(created.status, 201);
+    const url = `/invoices/${created.body.id}/review`;
+    assert.equal((await call("partner", "POST", url, { decision: "VERIFIED" })).status, 403);
+    const start = (await call("owner", "GET", "/loyalty/summary")).body.pointsBalance;
+    const reviews = await Promise.all([1, 2].map(() => call("admin", "POST", url, { decision: "VERIFIED" })));
+    assert.deepEqual(reviews.map((r) => r.status).sort(), [200, 409]);
+    assert.equal(reviews.find((r) => r.status === 200)!.body.points, 2000, "2 per 100 plus bonus, capped at 2,000");
+
+    const reward = (await call("owner", "GET", "/rewards")).body.items.find((r: { pointsRequired: number }) => r.pointsRequired === 500);
+    const voucher = await call("owner", "POST", `/rewards/${reward.id}/redeem`);
+    assert.equal(voucher.status, 201);
+    assert.equal((await call("owner", "GET", "/loyalty/summary")).body.pointsBalance, start + 1500);
+    assert.equal((await call("partner", "POST", "/partner/vouchers/check", { code: voucher.body.code })).body.valueEgp, 500);
+    assert.equal((await call("partner", "POST", "/partner/vouchers/use", { code: voucher.body.code })).status, 200);
+    assert.equal((await call("partner", "POST", "/partner/vouchers/use", { code: voucher.body.code })).status, 404);
+  });
+
+  it("computes points from the rules", () => {
+    const rule = (r: Partial<Rule>) => ({ activeStatus: true, minInvoiceAmount: 0, multiplier: 1, bonusPoints: 0, maxPoints: null, partnerId: null, ...r }) as Rule;
+    const rules = [
+      rule({ ruleType: "BASE_RATE", pointsPer100Egp: 2, maxPoints: 2000 }),
+      rule({ ruleType: "CATEGORY_MULTIPLIER", serviceCategory: "DETAIL_BAY", multiplier: 1.5 }),
+      rule({ ruleType: "THRESHOLD_BONUS", minInvoiceAmount: 20000, bonusPoints: 100 }),
+    ];
+    const points = (amountEgp: number, serviceCategory: string) => pointsFor(rules, { amountEgp, serviceCategory, partnerId: null });
+    assert.equal(points(6500, "SERVICE_BAY"), 130);
+    assert.equal(points(1800, "DETAIL_BAY"), 54);
+    assert.equal(points(20000, "SERVICE_BAY"), 500);
+    assert.equal(points(500000, "SERVICE_BAY"), 2000);
+  });
+
+  it("switches Owner Privileges off on the server", async () => {
+    await call("admin", "PATCH", "/admin/settings", { privilegesEnabled: false });
+    try {
+      assert.equal((await call("owner", "GET", "/loyalty/summary")).body.error, "PRIVILEGES_DISABLED");
+      assert.equal((await call("owner", "GET", "/garage")).body.privilegesEnabled, false);
+    } finally {
+      await call("admin", "PATCH", "/admin/settings", { privilegesEnabled: true });
+    }
+  });
+
+  it("runs a roadside job through the driver link", async () => {
+    const road = await prisma.partner.findFirstOrThrow({ where: { user: { username: "roadside" } } });
+    await prisma.roadsideRequest.updateMany({ where: { vehicleId: bmwId, status: { notIn: ["COMPLETED", "CANCELLED", "REJECTED"] } }, data: { status: "CANCELLED" } });
+    const trip = { lat: 30.0131, lng: 31.4289, destLat: 29.9942, destLng: 31.4125 };
+    const providers = await call("owner", "GET", `/roadside/providers?vehicleId=${bmwId}&type=SAFE_TOW&lat=${trip.lat}&lng=${trip.lng}&destLat=${trip.destLat}&destLng=${trip.destLng}`);
+    const offer = providers.body.items.find((p: { partnerId: string }) => p.partnerId === road.id);
+    assert.equal(offer.priceEgp, 900, "inside the included distance");
+
+    const body = { vehicleId: bmwId, partnerId: road.id, assistanceType: "SAFE_TOW", latitude: trip.lat, longitude: trip.lng };
+    assert.equal((await call("owner", "POST", "/roadside", body)).body.error, "DESTINATION_REQUIRED");
+    const full = { ...body, destinationLatitude: trip.destLat, destinationLongitude: trip.destLng, expectedPriceEgp: 900 };
+    const { id } = (await call("owner", "POST", "/roadside", full)).body;
+    assert.equal((await call("owner", "POST", "/roadside", full)).body.error, "REQUEST_ALREADY_OPEN");
+
+    assert.equal((await call("partner", "POST", `/roadside/${id}/accept`)).status, 403);
+    await call("roadside", "POST", `/roadside/${id}/accept`, { etaMinutes: 20 });
+    const driver = { driverName: "Test Driver", driverPhone: "+201000000999" };
+    const first = (await call("roadside", "POST", `/roadside/${id}/assign`, driver)).body.driverToken;
+    const second = (await call("roadside", "POST", `/roadside/${id}/assign`, driver)).body.driverToken;
+    const job = (t: string, method: Method, url: string, payload?: object) => call(null, method, url, payload, { "x-job-token": t });
+    assert.equal((await job(first, "GET", "/driver/job")).status, 404, "a new link replaces the old one");
+    assert.equal((await job(second, "GET", "/driver/job")).body.status, "ASSIGNED");
+    assert.equal((await job(second, "POST", "/driver/job/status", { status: "ARRIVED" })).status, 400);
+    await job(second, "POST", "/driver/job/status", { status: "ON_THE_WAY" });
+    await job(second, "POST", "/driver/job/location", { latitude: 30.01, longitude: 31.42 });
+    assert.equal((await call("owner", "GET", `/roadside/${id}`)).body.driverLocation.latitude, 30.01);
+    await job(second, "POST", "/driver/job/status", { status: "ARRIVED" });
+    await job(second, "POST", "/driver/job/status", { status: "COMPLETED" });
+    assert.equal((await job(second, "GET", "/driver/job")).status, 404, "the link ends with the job");
+    assert.equal((await call("owner", "GET", `/roadside/${id}`)).body.status, "COMPLETED");
+    assert.equal((await call("roadside", "GET", `/roadside/${id}`)).body.latitude, null);
+  });
+
+  it("routes an open part request and needs compatibility confirmed before a quote", async () => {
+    const created = await call("owner", "POST", "/product-requests", { vehicleId: bmwId, itemName: `Part ${run}` });
+    const { id } = created.body;
+    assert.equal((await call("partner", "GET", `/product-requests/${id}`)).status, 403);
+    await call("admin", "POST", `/admin/product-requests/${id}/assign`, { partnerId });
+    const seen = await call("partner", "GET", `/product-requests/${id}`);
+    assert.equal(seen.body.vehicle.vin.length, 17);
+    assert.equal((await call("partner", "POST", `/product-requests/${id}/quote`, { quoteEgp: 700 })).status, 400);
+    await call("partner", "POST", `/product-requests/${id}/quote`, { quoteEgp: 700, compatibilityConfirmed: true });
+    assert.equal((await call("owner", "PATCH", `/product-requests/${id}/status`, { status: "ACCEPTED" })).body.status, "ACCEPTED");
+    await call("partner", "PATCH", `/product-requests/${id}/status`, { status: "COMPLETED" });
+    assert.equal((await call("partner", "GET", `/product-requests/${id}`)).body.vehicle.vin, undefined);
+  });
+
+  it("issues accounts with a temporary password that only opens the change-password step", async () => {
+    const username = `owner.${run}`;
+    const created = await call("admin", "POST", "/admin/customers", { name: "Issued Owner", username, password: "TempPass#1" });
+    assert.equal(created.body.mustChangePassword, true);
+    const first = await login(username.toUpperCase(), "TempPass#1");
+    assert.equal(first.body.mustChangePassword, true);
+    assert.equal((await call(first.body.token, "GET", "/garage")).status, 403);
+
+    const wrong = await call(first.body.token, "POST", "/auth/change-password", { currentPassword: "nope", newPassword: "MyNewPass#2026" });
+    assert.equal(wrong.status, 400);
+    const changed = await call(first.body.token, "POST", "/auth/change-password", { currentPassword: "TempPass#1", newPassword: "MyNewPass#2026" });
+    assert.equal(changed.status, 200);
+    assert.equal((await call(first.body.token, "GET", "/auth/me")).status, 401, "the old session ends");
+    assert.equal((await call(changed.body.token, "GET", "/garage")).status, 200);
+    assert.equal((await login(username, "TempPass#1")).status, 401);
+
+    await call("admin", "PATCH", `/admin/users/${created.body.id}`, { status: "SUSPENDED" });
+    assert.equal((await call(changed.body.token, "GET", "/garage")).status, 401);
+    assert.equal((await call("owner", "POST", "/admin/customers", { name: "No", username: "nobody1", password: "TempPass#1" })).status, 403);
+  });
+
+  it("locks an account after repeated wrong passwords and gives a neutral recovery answer", async () => {
+    const username = `lock.${run}`;
+    await call("admin", "POST", "/admin/customers", { name: "Locked Owner", username, password: "TempPass#1" });
+    for (let i = 0; i < 6; i++) assert.equal((await login(username, "wrong")).status, 401);
+    assert.equal((await login(username, "TempPass#1")).status, 429);
+    const known = await call(null, "POST", "/auth/recovery", { username });
+    const unknown = await call(null, "POST", "/auth/recovery", { username: "does.not.exist" });
+    assert.deepEqual(known, unknown);
+  });
+
+  it("starts ownership at handover and moves the car off the market", async () => {
+    const n = Date.now() % 1_000_000;
+    const sterzoId = `STZ-${String(n).padStart(6, "0")}`;
+    const vin = `WBATEST0000${String(n).padStart(6, "0")}`;
+    const car = await call("admin", "POST", "/admin/vehicles", { sterzoId, vin, make: "BMW", model: "X5", year: 2025, listingStatus: "AVAILABLE" });
+    assert.equal(car.status, 201, JSON.stringify(car.body));
+    const owner = await call("admin", "POST", "/admin/customers", { name: "New Owner", username: `new.${run}`, password: "TempPass#1" });
+    const deal = await call("admin", "POST", "/admin/cases", { type: "PURCHASE", contactName: "New Owner", vehicleId: car.body.id, customerId: owner.body.customerId });
+    assert.equal((await call("admin", "POST", `/admin/cases/${deal.body.id}/handover`)).status, 200);
+    assert.equal((await call("admin", "POST", `/admin/cases/${deal.body.id}/handover`)).status, 409);
+    const detail = await call("admin", "GET", `/admin/vehicles/${car.body.id}`);
+    assert.equal(detail.body.listingStatus, "SOLD");
+    assert.equal(detail.body.ownerships[0].customerId, owner.body.customerId);
+  });
+
+  it("refuses a file that is not what it claims to be", async () => {
+    const res = await upload("owner", Buffer.from("<script>alert(1)</script>"), "image/png");
+    assert.equal(res.body.error, "INVALID_FILE");
+  });
+
+  it("answers every admin and partner page", async () => {
+    for (const url of [
+      "overview", "customers", "support", "vehicles", "logbook", "pulse", "articles", "partners", "cases", "settings",
+      "reconciliation?month=2026-12", "notifications", "staff", "audit-logs",
+    ]) {
+      assert.equal((await call("admin", "GET", `/admin/${url}`)).status, 200, url);
+      assert.equal((await call("partner", "GET", `/admin/${url}`)).status, 403, url);
+    }
+    for (const url of ["overview", "profile", "services", `availability?branchId=${branchId}`, "products"]) {
+      assert.equal((await call("partner", "GET", `/partner/${url}`)).status, 200, url);
+      assert.equal((await call("owner", "GET", `/partner/${url}`)).status, 403, url);
+    }
+    assert.ok(ownerUserId);
   });
 });

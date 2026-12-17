@@ -12,6 +12,7 @@ export interface RealtimeEvent {
     | "points.credited"
     | "reward.redeemed"
     | "roadside.updated"
+    | "product.updated"
     | "logbook.updated"
     | "notification.created";
   payload: Record<string, unknown>;

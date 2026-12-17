@@ -1,139 +1,86 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { AdminShell } from "@/components/AdminShell";
-import { apiFetch, getRealtimeUrl } from "@/lib/api";
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
+import { useData, useParam, useUi } from "@/ui/core";
+import { Card, Chip, Empty, Load, Page, Tabs } from "@/ui/kit";
 
-interface OverviewData {
-  kpis: {
-    totalCustomers: number;
-    totalVehicles: number;
-    activeVehicles: number;
-    totalPartners: number;
-    totalBookings: number;
-    pendingBookings: number;
-    pendingInvoices: number;
-    pendingLogbook: number;
-    openRoadside: number;
-    totalPointsIssued: number;
-  };
-}
+type Task = { kind: string; id: string; title: string; titleAr: string; about: string; href: string; createdAt: string };
+type Overview = { customers: number; vehicles: number; partners: number; openCases: number; openRoadside: number; pendingInvoices: number; tasks: Task[] };
 
-interface ReportData {
-  bookingsByStatus: Array<{ status: string; _count: { id: number } }>;
-  invoicesByStatus: Array<{ verificationStatus: string; _count: { id: number }; _sum: { amountEgp: number | null } }>;
-}
+const URGENT = ["ROADSIDE", "SUPPORT", "BOOKING"];
 
-export default function AdminOverviewPage() {
-  const [overview, setOverview] = useState<OverviewData | null>(null);
-  const [reports, setReports] = useState<ReportData | null>(null);
-  const [error, setError] = useState("");
-
-  async function load() {
-    try {
-      const [ov, rep] = await Promise.all([
-        apiFetch<OverviewData>("/admin/overview"),
-        apiFetch<ReportData>("/admin/reports"),
-      ]);
-      setOverview(ov);
-      setReports(rep);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load overview");
-    }
-  }
-
-  useEffect(() => {
-    load();
-    const es = new EventSource(getRealtimeUrl());
-    const onChange = () => load();
-    es.addEventListener("booking.created", onChange);
-    es.addEventListener("booking.updated", onChange);
-    es.addEventListener("invoice.submitted", onChange);
-    es.addEventListener("invoice.reviewed", onChange);
-    es.addEventListener("roadside.updated", onChange);
-    return () => es.close();
-  }, []);
-
-  const k = overview?.kpis;
+export default function OverviewPage() {
+  const { t, pick, dateTime, num } = useUi();
+  const overview = useData<Overview>("/admin/overview");
+  const [tab, setTab] = useParam("tab");
+  const view = tab ?? "action";
 
   return (
-    <AdminShell>
-      <div className="space-y-8">
-        <div>
-          <h1 className="text-xl md:text-2xl font-bold tracking-tight">Executive Overview</h1>
-          <p className="text-sm text-[#4F5451] dark:text-champagne-light mt-1">
-            Live telemetry from the centralized STERZO AUTOMOBILI ecosystem.
-          </p>
-        </div>
-
-        {error && (
-          <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
-            {error}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {[
-            { label: "Total Customers", value: k?.totalCustomers ?? "—" },
-            { label: "Active Vehicles", value: k ? `${k.activeVehicles} / ${k.totalVehicles}` : "—" },
-            { label: "Pending Bookings", value: k?.pendingBookings ?? "—", accent: "text-champagne" },
-            { label: "Pending Invoices", value: k?.pendingInvoices ?? "—", accent: "text-amber-400" },
-            { label: "Points Issued", value: k?.totalPointsIssued?.toLocaleString() ?? "—", accent: "text-pulse-teal" },
-          ].map((card) => (
-            <div
-              key={card.label}
-              className="rounded-2xl border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card p-5"
-            >
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#4F5451] dark:text-[#B1B4B0]">
-                {card.label}
+    <Page title={t("Overview", "نظرة عامة")} text={t("What needs a decision from Sterzo now.", "ما يحتاج قرارًا من ستيرزو الآن.")}>
+      <Load from={overview}>
+        {(data) => {
+          const today = new Date().toDateString();
+          const tasks = data.tasks.filter((x) => (view === "action" ? URGENT.includes(x.kind) : view === "today" ? new Date(x.createdAt).toDateString() === today : true));
+          const facts: [string, number, string][] = [
+            [t("Customers", "العملاء"), data.customers, "/customers"],
+            [t("Vehicles", "السيارات"), data.vehicles, "/vehicles"],
+            [t("Active partners", "الشركاء النشطون"), data.partners, "/partners"],
+            [t("Open cases", "حالات مفتوحة"), data.openCases, "/transactions"],
+            [t("Open roadside", "طلبات طريق مفتوحة"), data.openRoadside, "/access?tab=roadside"],
+            [t("Invoices to review", "فواتير للمراجعة"), data.pendingInvoices, "/invoices"],
+          ];
+          return (
+            <>
+              <Tabs
+                value={view}
+                onChange={(v) => setTab(v === "action" ? null : v)}
+                items={[
+                  ["action", t("Needs action", "يحتاج إجراء"), data.tasks.filter((x) => URGENT.includes(x.kind)).length],
+                  ["today", t("Today", "اليوم")],
+                  ["all", t("All", "الكل"), data.tasks.length],
+                ]}
+              />
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start">
+                <Card>
+                  {tasks.length === 0 ? (
+                    <Empty title={t("Nothing is waiting here.", "لا يوجد شيء في الانتظار.")} />
+                  ) : (
+                    <ul>
+                      {tasks.map((task) => (
+                        <li key={task.kind + task.id} className="border-t border-line first:border-0">
+                          <Link href={task.href} className="flex items-center gap-4 px-4 py-3.5 hover:bg-gold/5">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold">{pick(task.title, task.titleAr)}</p>
+                              <p className="mt-0.5 truncate text-sm text-soft">{task.about}</p>
+                            </div>
+                            {task.kind === "ROADSIDE" && <Chip tone="wait">{t("Roadside", "على الطريق")}</Chip>}
+                            <span className="hidden whitespace-nowrap text-xs text-faint sm:block">{dateTime(task.createdAt)}</span>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-gold rtl:rotate-180" aria-hidden />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+                <Card>
+                  <h2 className="px-4 pb-2 pt-4 text-sm font-semibold">{t("At a glance", "أرقام سريعة")}</h2>
+                  <ul className="pb-2">
+                    {facts.map(([label, value, href]) => (
+                      <li key={label}>
+                        <Link href={href} className="flex min-h-11 items-center justify-between px-4 text-sm hover:bg-gold/5">
+                          <span className="text-soft">{label}</span>
+                          <span className="font-semibold">{num(value)}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
               </div>
-              <div className={`text-2xl font-bold font-mono mt-2 ${card.accent ?? ""}`}>
-                {card.value}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card p-6 space-y-4">
-            <h2 className="text-base font-bold">Bookings by Status</h2>
-            <div className="space-y-2.5">
-              {(reports?.bookingsByStatus ?? []).length === 0 ? (
-                <div className="text-sm text-[#4F5451] dark:text-[#B1B4B0]">No bookings recorded yet.</div>
-              ) : (
-                reports?.bookingsByStatus.map((row) => (
-                  <div key={row.status} className="flex items-center justify-between py-2 border-b border-light-outline/50 dark:border-dark-outline/50 text-sm">
-                    <span className="font-mono text-xs">{row.status}</span>
-                    <span className="font-bold font-mono">{row._count.id}</span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-light-outline dark:border-dark-outline bg-light-surface-card dark:bg-dark-surface-card p-6 space-y-4">
-            <h2 className="text-base font-bold">Operational Queues</h2>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div className="p-4 rounded-xl bg-light-surface-secondary dark:bg-dark-surface-secondary">
-                <div className="text-xs text-[#4F5451] dark:text-[#B1B4B0]">Active Partners</div>
-                <div className="text-xl font-bold font-mono mt-1">{k?.totalPartners ?? 0}</div>
-              </div>
-              <div className="p-4 rounded-xl bg-light-surface-secondary dark:bg-dark-surface-secondary">
-                <div className="text-xs text-[#4F5451] dark:text-[#B1B4B0]">Logbook Pending</div>
-                <div className="text-xl font-bold font-mono mt-1">{k?.pendingLogbook ?? 0}</div>
-              </div>
-              <div className="p-4 rounded-xl bg-light-surface-secondary dark:bg-dark-surface-secondary">
-                <div className="text-xs text-[#4F5451] dark:text-[#B1B4B0]">Open Roadside</div>
-                <div className="text-xl font-bold font-mono mt-1 text-red-400">{k?.openRoadside ?? 0}</div>
-              </div>
-              <div className="p-4 rounded-xl bg-light-surface-secondary dark:bg-dark-surface-secondary">
-                <div className="text-xs text-[#4F5451] dark:text-[#B1B4B0]">Total Bookings</div>
-                <div className="text-xl font-bold font-mono mt-1">{k?.totalBookings ?? 0}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </AdminShell>
+            </>
+          );
+        }}
+      </Load>
+    </Page>
   );
 }

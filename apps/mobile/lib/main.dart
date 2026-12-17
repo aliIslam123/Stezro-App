@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'core/router/app_router.dart';
-import 'core/state/app_providers.dart';
-import 'core/theme/sterzo_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'core/router.dart';
+import 'core/state.dart';
+import 'core/theme.dart';
 
-void main() {
-  runApp(const ProviderScope(child: SterzoApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  runApp(ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs)], child: const SterzoApp()));
 }
 
 class SterzoApp extends ConsumerWidget {
@@ -14,24 +17,32 @@ class SterzoApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(themeModeProvider);
     final locale = ref.watch(localeProvider);
-    final router = ref.watch(appRouterProvider);
-
+    final arabic = locale.languageCode == 'ar';
     return MaterialApp.router(
-      title: 'STERZO AUTOMOBILI',
+      title: 'Sterzo Automobili',
       debugShowCheckedModeBanner: false,
-      theme: SterzoTheme.light(locale),
-      darkTheme: SterzoTheme.dark(locale),
-      themeMode: themeMode,
+      theme: sterzoTheme(Brightness.light, arabic: arabic),
+      darkTheme: sterzoTheme(Brightness.dark, arabic: arabic),
+      themeMode: ref.watch(themeModeProvider),
       locale: locale,
       supportedLocales: const [Locale('en'), Locale('ar')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      routerConfig: router,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      routerConfig: ref.watch(routerProvider),
+      builder: (context, child) {
+        // Phone layout, centred on tablets and in a browser.
+        final size = MediaQuery.sizeOf(context);
+        if (size.width <= 600) return child!;
+        return ColoredBox(
+          color: context.c.background,
+          child: Center(
+            child: SizedBox(
+              width: 480,
+              child: MediaQuery(data: MediaQuery.of(context).copyWith(size: Size(480, size.height)), child: child!),
+            ),
+          ),
+        );
+      },
     );
   }
 }

@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["omitApi"]
 }
 
 datasource db {
@@ -8,34 +9,39 @@ datasource db {
 }
 
 model User {
-  id              String   @id @default(cuid())
-  name            String
-  username        String?  @unique
-  phone           String?  @unique
-  email           String?  @unique
-  passwordHash    String?
-  mustChangePassword Boolean @default(false)
+  id                 String    @id @default(cuid())
+  name               String
+  username           String?   @unique
+  phone              String?   @unique
+  email              String?   @unique
+  passwordHash       String?
+  mustChangePassword Boolean   @default(false)
   passwordChangedAt  DateTime?
-  accountType     String   // CUSTOMER | PARTNER | ADMIN
-  status          String   @default("ACTIVE") // ACTIVE | SUSPENDED
-  preferredTheme  String   @default("dark") // dark | light | system
-  preferredLocale String   @default("en") // en | ar
-  pushEnabled     Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  tokenVersion       Int       @default(0) // bump to revoke every active session
+  failedLoginCount   Int       @default(0)
+  lockedUntil        DateTime?
+  notificationPrefs  String    @default("{}") // {"maintenance":true,"mileage":true,"coverage":true,"pulse":true}
+  accountType        String // CUSTOMER | PARTNER | ADMIN
+  status             String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  preferredTheme     String    @default("dark") // dark | light | system
+  preferredLocale    String    @default("en") // en | ar
+  pushEnabled        Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
-  customer      Customer?
-  partner       Partner?
-  deviceTokens  DeviceToken[]
-  notifications Notification[]
-  auditLogs     AuditLog[]
+  customer        Customer?
+  partner         Partner?
+  deviceTokens    DeviceToken[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  supportRequests SupportRequest[]
 }
 
 model DeviceToken {
   id        String   @id @default(cuid())
   userId    String
   token     String   @unique
-  platform  String   // ios | android | web
+  platform  String // ios | android | web
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -51,7 +57,7 @@ model Customer {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   ownerships       VehicleOwnership[]
   logbookRecords   LogbookRecord[]
   bookings         Booking[]
@@ -59,6 +65,9 @@ model Customer {
   pointsLedger     PointsLedger[]
   redemptions      Redemption[]
   roadsideRequests RoadsideRequest[]
+  productRequests  ProductRequest[]
+  accidentReports  AccidentReport[]
+  cases            TransactionCase[]
 }
 
 model Partner {
@@ -66,11 +75,13 @@ model Partner {
   userId         String   @unique
   businessName   String
   businessNameAr String?
-  category       String   // SERVICE_BAY | ROADSIDE | DETAIL_BAY | PARTS_DESK | STERZO_SELECT
+  category       String // SERVICE_BAY | ROADSIDE | DETAIL_BAY | PARTS_DESK | STERZO_SELECT
   phone          String
   email          String
   description    String?
   isSterzoSelect Boolean  @default(false)
+  coverPath      String?
+  commissionPct  Float    @default(0) // Sterzo-partner agreement, never shown to customers
   status         String   @default("ACTIVE") // ACTIVE | INACTIVE
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -85,6 +96,9 @@ model Partner {
   quotations        Quotation[]
   invoices          Invoice[]
   roadsideRequests  RoadsideRequest[]
+  products          Product[]
+  productRequests   ProductRequest[]
+  redemptions       Redemption[]
 }
 
 model PartnerBranch {
@@ -125,6 +139,13 @@ model Vehicle {
   blueprintJson          String    @default("{}")
   inspectionJson         String    @default("{}")
   diagnosticBaselineJson String    @default("{}")
+  aboutJson              String    @default("{}")
+  engineeringJson        String    @default("{}")
+  mileageSource          String    @default("STERZO") // OWNER | PARTNER | STERZO | INSPECTION
+  mileageUpdatedAt       DateTime?
+  listingStatus          String    @default("NONE") // NONE | DRAFT | AVAILABLE | RESERVED | SOLD
+  listPriceEgp           Float?
+  signatureHandoverAt    DateTime?
   status                 String    @default("UNACTIVATED") // UNACTIVATED | ACTIVE | IN_SERVICE | ARCHIVED
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
@@ -137,6 +158,11 @@ model Vehicle {
   bookings          Booking[]
   invoices          Invoice[]
   roadsideRequests  RoadsideRequest[]
+  mileageReadings   MileageReading[]
+  coverageItems     CoverageItem[]
+  productRequests   ProductRequest[]
+  accidentReports   AccidentReport[]
+  cases             TransactionCase[]
 }
 
 model VehicleOwnership {
@@ -171,11 +197,16 @@ model QrActivationToken {
 model VehicleMedia {
   id           String   @id @default(cuid())
   vehicleId    String
-  mediaType    String   // IMAGE | VIDEO | DOCUMENT
+  mediaType    String // IMAGE | VIDEO | DOCUMENT
   title        String?
   filePath     String
   posterPath   String?
   displayOrder Int      @default(0)
+  category     String   @default("EXTERIOR") // EXTERIOR | INTERIOR | ENGINEERING | DELIVERY | INSPECTION | MODIFICATIONS | FILMS
+  titleAr      String?
+  isHero       Boolean  @default(false)
+  isPublished  Boolean  @default(true)
+  source       String   @default("STERZO")
   createdAt    DateTime @default(now())
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
@@ -193,7 +224,9 @@ model LogbookRecord {
   notes              String?
   documentPath       String?
   photosJson         String    @default("[]")
-  verificationStatus String    @default("SUBMITTED") // DRAFT | SUBMITTED | UNDER_REVIEW | VERIFIED | REJECTED
+  sourceType         String    @default("OWNER") // OWNER | PARTNER | STERZO
+  amountEgp          Float?
+  verificationStatus String    @default("SUBMITTED") // DRAFT | SUBMITTED | UNDER_REVIEW | VERIFIED | NEEDS_UPDATE | REJECTED
   reviewerNotes      String?
   reviewedById       String?
   reviewedAt         DateTime?
@@ -205,29 +238,37 @@ model LogbookRecord {
 }
 
 model MaintenanceEvent {
-  id          String    @id @default(cuid())
-  vehicleId   String
-  category    String    // ATTENTION | CARE | COVERAGE | OPPORTUNITY | OWNERSHIP
-  systemType  String    // CALENDAR | CHECKIN | MILEAGE | WARRANTY | PRESERVATION
-  title       String
-  titleAr     String?
-  description String?
-  dueDate     DateTime?
-  dueMileage  Int?
-  status      String    @default("UPCOMING") // UPCOMING | ACTION_REQUIRED | COMPLETED | DISMISSED
-  completedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id                   String    @id @default(cuid())
+  vehicleId            String
+  category             String // ATTENTION | CARE | COVERAGE | OPPORTUNITY | OWNERSHIP
+  systemType           String // CALENDAR | CHECKIN | MILEAGE | WARRANTY | PRESERVATION
+  title                String
+  titleAr              String?
+  description          String?
+  descriptionAr        String?
+  intervalStartMileage Int?
+  serviceCategory      String? // optional related Access route
+  dueDate              DateTime?
+  dueMileage           Int?
+  status               String    @default("UPCOMING") // UPCOMING | ACTION_REQUIRED | COMPLETED | DISMISSED
+  completedAt          DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 }
 
 model ServiceCatalog {
   id                             String  @id @default(cuid())
-  category                       String  // SERVICE_BAY | ROAD_READY | ROADSIDE | PARTS_DESK | DETAIL_BAY | STERZO_SELECT
+  category                       String // SERVICE_BAY | ROAD_READY | ROADSIDE | PARTS_DESK | DETAIL_BAY | STERZO_SELECT
   name                           String
   nameAr                         String?
   description                    String?
+  descriptionAr                  String?
+  routeKey                       String? // ROUTINE | DEALER_SAFE | SAFE_TOW | CAR_WASH ...
+  icon                           String? // name in the Sterzo icon pack
+  createsRecord                  Boolean @default(true) // a simple wash leaves no technical record
+  displayOrder                   Int     @default(0)
   requiresDiagnosticConfirmation Boolean @default(false)
   defaultDurationMinutes         Int     @default(60)
   activeStatus                   Boolean @default(true)
@@ -238,11 +279,18 @@ model ServiceCatalog {
 }
 
 model PartnerService {
-  id           String  @id @default(cuid())
-  partnerId    String
-  branchId     String?
-  serviceId    String
-  activeStatus Boolean @default(true)
+  id              String  @id @default(cuid())
+  partnerId       String
+  branchId        String?
+  serviceId       String
+  priceModel      String  @default("QUOTE") // FIXED | DISTANCE | QUOTE
+  priceEgp        Float? // fixed price, or base fee for DISTANCE
+  includedKm      Float?
+  perKmEgp        Float?
+  instantBooking  Boolean @default(false)
+  compatibleMakes String  @default("") // comma separated, empty = any
+  notes           String?
+  activeStatus    Boolean @default(true)
 
   partner Partner        @relation(fields: [partnerId], references: [id], onDelete: Cascade)
   branch  PartnerBranch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
@@ -255,9 +303,9 @@ model PartnerAvailabilityRule {
   id                  String  @id @default(cuid())
   partnerId           String
   branchId            String
-  dayOfWeek           Int     // 0=Sun .. 6=Sat
-  openTime            String  // "09:00"
-  closeTime           String  // "18:00"
+  dayOfWeek           Int // 0=Sun .. 6=Sat
+  openTime            String // "09:00"
+  closeTime           String // "18:00"
   slotDurationMinutes Int     @default(60)
   dailyCapacity       Int     @default(1)
   breakStart          String? // "13:00"
@@ -274,7 +322,7 @@ model PartnerBlockedDate {
   id          String  @id @default(cuid())
   partnerId   String
   branchId    String
-  blockedDate String  // YYYY-MM-DD
+  blockedDate String // YYYY-MM-DD
   reason      String?
 
   partner Partner       @relation(fields: [partnerId], references: [id], onDelete: Cascade)
@@ -288,9 +336,9 @@ model BookingSlot {
   partnerId     String
   branchId      String
   serviceId     String?
-  slotDate      String   // YYYY-MM-DD
-  startTime     String   // HH:mm
-  endTime       String   // HH:mm
+  slotDate      String // YYYY-MM-DD
+  startTime     String // HH:mm
+  endTime       String // HH:mm
   capacity      Int      @default(1)
   reservedCount Int      @default(0)
   status        String   @default("AVAILABLE") // AVAILABLE | FULL | BLOCKED
@@ -306,26 +354,35 @@ model BookingSlot {
 }
 
 model Booking {
-  id              String    @id @default(cuid())
-  reference       String    @unique
-  idempotencyKey  String?   @unique
-  customerId      String
-  vehicleId       String
-  partnerId       String
-  branchId        String
-  serviceId       String
-  slotId          String?
-  status          String    @default("PENDING_PARTNER_CONFIRMATION")
-  serviceStage    String    @default("NONE") // NONE | CUSTOMER_ARRIVED | IN_PROGRESS | AWAITING_CUSTOMER_APPROVAL | COMPLETED
-  preferredDate   String
-  preferredTime   String
-  suggestedDate   String?
-  suggestedTime   String?
-  notes           String?
-  rejectionReason String?
-  holdExpiresAt   DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id                 String    @id @default(cuid())
+  reference          String    @unique
+  idempotencyKey     String?   @unique
+  customerId         String
+  vehicleId          String
+  partnerId          String
+  branchId           String
+  serviceId          String
+  slotId             String?
+  status             String    @default("PENDING_PARTNER_CONFIRMATION")
+  serviceStage       String    @default("NONE") // NONE | CUSTOMER_ARRIVED | IN_PROGRESS | AWAITING_CUSTOMER_APPROVAL | COMPLETED
+  mode               String    @default("REQUEST") // INSTANT | REQUEST
+  priceEgp           Float? // price the customer accepted
+  proposedPriceEgp   Float?
+  suggestedEndTime   String?
+  proposalNote       String?
+  maintenanceEventId String?
+  completedAt        DateTime?
+  finalAmountEgp     Float?
+  completionSummary  String?
+  preferredDate      String
+  preferredTime      String
+  suggestedDate      String?
+  suggestedTime      String?
+  notes              String?
+  rejectionReason    String?
+  holdExpiresAt      DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   customer      Customer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
   vehicle       Vehicle                @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
@@ -375,7 +432,7 @@ model Invoice {
   partnerId          String?
   bookingId          String?
   uploadedByUserId   String
-  uploadedByRole     String   // CUSTOMER | PARTNER | ADMIN
+  uploadedByRole     String // CUSTOMER | PARTNER | ADMIN
   providerName       String
   invoiceNumber      String
   invoiceDate        DateTime
@@ -388,10 +445,10 @@ model Invoice {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  customer     Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  vehicle      Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  partner      Partner?       @relation(fields: [partnerId], references: [id], onDelete: SetNull)
-  booking      Booking?       @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  customer     Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  vehicle      Vehicle         @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  partner      Partner?        @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  booking      Booking?        @relation(fields: [bookingId], references: [id], onDelete: SetNull)
   reviews      InvoiceReview[]
   pointsLedger PointsLedger[]
 
@@ -403,7 +460,7 @@ model InvoiceReview {
   id        String   @id @default(cuid())
   invoiceId String
   adminId   String
-  decision  String   // VERIFIED | REJECTED | NEEDS_INFO
+  decision  String // VERIFIED | REJECTED | NEEDS_INFO
   reason    String?
   notes     String?
   createdAt DateTime @default(now())
@@ -414,13 +471,14 @@ model InvoiceReview {
 model LoyaltyRule {
   id               String   @id @default(cuid())
   name             String
-  ruleType         String   // BASE_RATE | CATEGORY_MULTIPLIER | THRESHOLD_BONUS | PROMOTION
+  ruleType         String // BASE_RATE | CATEGORY_MULTIPLIER | THRESHOLD_BONUS | PROMOTION
   serviceCategory  String?
   partnerId        String?
   minInvoiceAmount Float    @default(0)
   pointsPer100Egp  Float    @default(10)
   multiplier       Float    @default(1)
   bonusPoints      Int      @default(0)
+  maxPoints        Int? // cap per invoice, on the BASE_RATE rule
   activeStatus     Boolean  @default(true)
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
@@ -431,7 +489,7 @@ model PointsLedger {
   customerId      String
   invoiceId       String?
   redemptionId    String?
-  transactionType String   // EARN | REDEEM | ADJUSTMENT
+  transactionType String // EARN | REDEEM | ADJUSTMENT
   points          Int
   ruleVersion     String?
   reference       String   @unique
@@ -451,48 +509,80 @@ model Reward {
   name           String
   nameAr         String?
   description    String?
-  rewardType     String   // DISCOUNT | FREE_SERVICE | PARTNER_OFFER
+  rewardType     String // DISCOUNT | FREE_SERVICE | PARTNER_OFFER
   pointsRequired Int
   partnerId      String?
   activeStatus   Boolean  @default(true)
   stockCount     Int?
+  descriptionAr  String?
+  valueEgp       Float? // what Sterzo reimburses the partner
+  validDays      Int      @default(90)
   createdAt      DateTime @default(now())
 
   redemptions Redemption[]
 }
 
 model Redemption {
-  id         String   @id @default(cuid())
-  customerId String
-  rewardId   String
-  pointsUsed Int
-  code       String   @unique
-  status     String   @default("PENDING") // PENDING | FULFILLED | CANCELLED
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id          String    @id @default(cuid())
+  customerId  String
+  rewardId    String
+  pointsUsed  Int
+  code        String    @unique
+  status      String    @default("PENDING") // PENDING | FULFILLED | CANCELLED | EXPIRED
+  expiresAt   DateTime?
+  partnerId   String?
+  fulfilledAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   reward   Reward   @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  partner  Partner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
 }
 
 model RoadsideRequest {
-  id             String   @id @default(cuid())
-  reference      String   @unique
-  customerId     String
-  vehicleId      String
-  partnerId      String
-  assistanceType String   // SAFE_TOW | JUMP_START | FLAT_TYRE | BATTERY_EMERGENCY | FUEL_SUPPORT | ACCIDENT_FIRST_STEP
-  latitude       Float?
-  longitude      Float?
-  addressText    String?
-  notes          String?
-  status         String   @default("SUBMITTED") // SUBMITTED | ACCEPTED | REJECTED | DISPATCHED | IN_PROGRESS | COMPLETED | CANCELLED
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                   String    @id @default(cuid())
+  reference            String    @unique
+  customerId           String
+  vehicleId            String
+  partnerId            String
+  assistanceType       String // SAFE_TOW | JUMP_START | FLAT_TYRE | BATTERY_EMERGENCY | FUEL_SUPPORT | ACCIDENT_FIRST_STEP
+  latitude             Float?
+  longitude            Float?
+  addressText          String?
+  notes                String?
+  destinationLatitude  Float?
+  destinationLongitude Float?
+  destinationText      String?
+  priceModel           String    @default("QUOTE")
+  priceEgp             Float? // price the customer accepted
+  quoteEgp             Float?
+  quoteNote            String?
+  etaMinutes           Int? // stated by the provider
+  driverName           String?
+  driverPhone          String?
+  unitPlate            String?
+  driverTokenHash      String?
+  driverTokenExpiresAt DateTime?
+  driverLatitude       Float?
+  driverLongitude      Float?
+  driverLocationAt     DateTime?
+  acceptedAt           DateTime?
+  onTheWayAt           DateTime?
+  arrivedAt            DateTime?
+  completedAt          DateTime?
+  finalAmountEgp       Float?
+  completionSummary    String?
+  status               String    @default("SUBMITTED") // QUOTE_REQUESTED | QUOTED | SUBMITTED | ACCEPTED | ASSIGNED | ON_THE_WAY | ARRIVED | COMPLETED | REJECTED | CANCELLED
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   vehicle  Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   partner  Partner  @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@index([driverTokenHash])
+  @@index([partnerId, status])
 }
 
 model Notification {
@@ -524,4 +614,196 @@ model AuditLog {
   createdAt  DateTime @default(now())
 
   actor User @relation(fields: [actorId], references: [id], onDelete: Cascade)
+}
+
+// ---------- Ownership data ----------
+
+model MileageReading {
+  id             String    @id @default(cuid())
+  vehicleId      String
+  value          Int
+  source         String // OWNER | PARTNER | STERZO | INSPECTION
+  status         String    @default("ACCEPTED") // ACCEPTED | CONFLICT | REJECTED
+  reason         String?
+  submittedById  String?
+  idempotencyKey String?   @unique
+  recordedAt     DateTime  @default(now())
+  reviewedAt     DateTime?
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, recordedAt])
+  @@index([status])
+}
+
+model CoverageItem {
+  id            String    @id @default(cuid())
+  vehicleId     String
+  type          String // INSURANCE | MANUFACTURER_WARRANTY | VEHICLE_LICENSE | BATTERY | CERAMIC | PPF | TYRES | OTHER
+  title         String
+  titleAr       String?
+  provider      String?
+  policyNumber  String?
+  startDate     DateTime?
+  expiryDate    DateTime?
+  expiryMileage Int?
+  isVerified    Boolean   @default(false)
+  needsUpdate   Boolean   @default(false)
+  documentPath  String?
+  notes         String?
+  sourceKey     String?   @unique
+  archivedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([vehicleId, archivedAt])
+}
+
+// Owner's Edition content. Empty make/model means it applies to every vehicle.
+model OwnersEditionArticle {
+  id           String    @id @default(cuid())
+  slug         String    @unique
+  section      String // FIRST_CHAPTER | COST_TO_OWN | FUTURE_COSTS | DONT_RUIN_IT | KNOW_THE_WARNING | HIDDEN_IN_PLAIN_SIGHT
+  title        String
+  titleAr      String?
+  summary      String?
+  summaryAr    String?
+  blocksJson   String    @default("[]") // [{type:"text|heading|note|list|table|image", en, ar, rows?, path?}]
+  icon         String?
+  make         String?
+  model        String?
+  yearFrom     Int?
+  yearTo       Int?
+  videoPath    String?
+  sourceNote   String?
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  status       String    @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  displayOrder Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([section, status])
+}
+
+// ---------- Access: products & accident record ----------
+
+model Product {
+  id                  String   @id @default(cuid())
+  partnerId           String
+  kind                String // ACCESSORY | PART
+  category            String // INTERIOR | EXTERIOR | CARE | FILTERS | BRAKES | BATTERY | TYRES | OTHER
+  name                String
+  nameAr              String?
+  brand               String?
+  description         String?
+  descriptionAr       String?
+  priceEgp            Float?
+  compatibleMakes     String   @default("")
+  imagePath           String?
+  installationOffered Boolean  @default(false)
+  activeStatus        Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  partner  Partner          @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+  requests ProductRequest[]
+
+  @@index([kind, activeStatus])
+}
+
+model ProductRequest {
+  id                     String   @id @default(cuid())
+  reference              String   @unique
+  idempotencyKey         String?  @unique
+  customerId             String
+  vehicleId              String
+  partnerId              String? // null until Sterzo routes an open part request
+  productId              String?
+  itemName               String
+  note                   String?
+  photoPath              String?
+  wantsInstallation      Boolean  @default(false)
+  status                 String   @default("REQUESTED") // REQUESTED | QUOTED | ACCEPTED | READY | COMPLETED | DECLINED | CANCELLED
+  compatibilityConfirmed Boolean  @default(false)
+  quoteEgp               Float?
+  responseNote           String?
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  vehicle  Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  partner  Partner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  product  Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([partnerId, status])
+  @@index([customerId, status])
+}
+
+model AccidentReport {
+  id          String   @id @default(cuid())
+  reference   String   @unique
+  customerId  String
+  vehicleId   String
+  occurredAt  DateTime
+  latitude    Float?
+  longitude   Float?
+  addressText String?
+  notes       String?
+  otherParty  String?
+  photosJson  String   @default("[]")
+  createdAt   DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  vehicle  Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+}
+
+// ---------- Business & support ----------
+
+model TransactionCase {
+  id           String   @id @default(cuid())
+  reference    String   @unique
+  type         String // PURCHASE | SELL | TRADE_IN | RESERVATION | ENQUIRY
+  status       String   @default("NEW") // NEW | IN_REVIEW | OFFER | RESERVED | HANDED_OVER | CLOSED
+  contactName  String
+  contactPhone String?
+  customerId   String?
+  vehicleId    String?
+  vehicleLabel String?
+  amountEgp    Float?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  vehicle  Vehicle?  @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+
+  @@index([type, status])
+}
+
+// One inbox for everything an account holder asks Sterzo to review.
+model SupportRequest {
+  id         String    @id @default(cuid())
+  reference  String    @unique
+  type       String // SUPPORT | RECOVERY | CLOSURE | DELETION | COVERAGE_UPDATE | DETAILS_CHANGE
+  status     String    @default("OPEN") // OPEN | RESOLVED
+  userId     String?
+  username   String?
+  subjectId  String?
+  message    String?
+  adminNote  String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+}
+
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }
