@@ -1,12 +1,18 @@
 import crypto from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { env } from "./env.js";
+import { fail } from "./errors.js";
+import { prisma } from "./prisma.js";
+
+export type AccountType = "CUSTOMER" | "PARTNER" | "ADMIN";
 
 export interface JwtUserPayload {
   userId: string;
-  accountType: "CUSTOMER" | "PARTNER" | "ADMIN";
+  accountType: AccountType;
   customerId?: string;
   partnerId?: string;
+  /** Must match User.tokenVersion; bumping the column signs out every device. */
+  v?: number;
 }
 
 declare module "@fastify/jwt" {
@@ -24,19 +30,24 @@ export function generateSecureToken(bytes = 24): string {
   return crypto.randomBytes(bytes).toString("hex");
 }
 
-export function signFileAccessToken(filePath: string, expiresInSeconds = 900): string {
-  const exp = Math.floor(Date.now() / 1000) + expiresInSeconds;
+function sign(payload: string): string {
+  return crypto.createHmac("sha256", env.signedUrlSecret).update(payload).digest("base64url");
+}
+
+/** Expiry is rounded to the hour so the URL stays stable and images can be cached. */
+export function signFileAccessToken(filePath: string): string {
+  const hour = 3600;
+  const exp = (Math.floor(Date.now() / 1000 / hour) + 2) * hour;
   const payload = Buffer.from(JSON.stringify({ filePath, exp })).toString("base64url");
-  const sig = crypto.createHmac("sha256", env.signedUrlSecret).update(payload).digest("base64url");
-  return `${payload}.${sig}`;
+  return `${payload}.${sign(payload)}`;
 }
 
 export function verifyFileAccessToken(token: string): { filePath: string } | null {
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [payload, sig] = parts;
-  const expectedSig = crypto.createHmac("sha256", env.signedUrlSecret).update(payload).digest("base64url");
-  if (sig !== expectedSig) return null;
+  const [payload, sig, extra] = token.split(".");
+  if (!payload || !sig || extra !== undefined) return null;
+  const expected = Buffer.from(sign(payload));
+  const given = Buffer.from(sig);
+  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { filePath: string; exp: number };
     if (parsed.exp < Math.floor(Date.now() / 1000)) return null;
@@ -46,23 +57,44 @@ export function verifyFileAccessToken(token: string): { filePath: string } | nul
   }
 }
 
-export async function authenticate(request: FastifyRequest, reply: FastifyReply) {
+const unauthorized = () => fail(401, "UNAUTHORIZED", "Please sign in again", "من فضلك سجّل الدخول مرة أخرى");
+
+/** Checks the token against the database, so suspension and password changes apply at once. */
+export async function assertLiveSession(payload: JwtUserPayload) {
+  const user = await prisma.user.findUnique({
+    where: { id: payload.userId },
+    select: { status: true, tokenVersion: true, mustChangePassword: true },
+  });
+  if (!user || user.status !== "ACTIVE" || user.tokenVersion !== (payload.v ?? 0)) unauthorized();
+  return user!;
+}
+
+async function verify(request: FastifyRequest, allowTemporaryPassword: boolean) {
   try {
     await request.jwtVerify();
   } catch {
-    return reply.code(401).send({ error: "UNAUTHORIZED", message: "Authentication required" });
+    unauthorized();
+  }
+  const user = await assertLiveSession(request.user);
+  if (user.mustChangePassword && !allowTemporaryPassword) {
+    fail(403, "PASSWORD_CHANGE_REQUIRED", "Set your own password to continue", "اختر كلمة مرور خاصة بك للمتابعة");
   }
 }
 
-export function requireRole(...roles: Array<"CUSTOMER" | "PARTNER" | "ADMIN">) {
-  return async (request: FastifyRequest, reply: FastifyReply) => {
-    try {
-      await request.jwtVerify();
-    } catch {
-      return reply.code(401).send({ error: "UNAUTHORIZED", message: "Authentication required" });
-    }
+/** For the few account routes a temporary password may still reach. */
+export async function authenticateAny(request: FastifyRequest, _reply: FastifyReply) {
+  await verify(request, true);
+}
+
+export async function authenticate(request: FastifyRequest, _reply: FastifyReply) {
+  await verify(request, false);
+}
+
+export function requireRole(...roles: AccountType[]) {
+  return async (request: FastifyRequest, _reply: FastifyReply) => {
+    await verify(request, false);
     if (!roles.includes(request.user.accountType)) {
-      return reply.code(403).send({ error: "FORBIDDEN", message: "Insufficient permissions for this resource" });
+      fail(403, "FORBIDDEN", "Insufficient permissions for this resource", "ليس لديك صلاحية لهذا الإجراء");
     }
   };
 }

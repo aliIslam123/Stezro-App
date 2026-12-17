@@ -9,16 +9,36 @@ import fs from "node:fs";
 import { ZodError } from "zod";
 import { env } from "./lib/env.js";
 import { authRoutes } from "./routes/auth.js";
-import { activationRoutes } from "./routes/activation.js";
 import { garageRoutes } from "./routes/garage.js";
 import { bookingRoutes } from "./routes/bookings.js";
 import { invoicesLoyaltyRoutes } from "./routes/invoicesLoyalty.js";
 import { roadsideRoutes } from "./routes/roadside.js";
 import { notificationsFilesRoutes } from "./routes/notificationsFiles.js";
-import { partnerAdminRoutes } from "./routes/partnerAdmin.js";
+import { partnerRoutes } from "./routes/partner.js";
+import { adminRoutes } from "./routes/admin.js";
+import { productRoutes } from "./routes/products.js";
+import { supportRoutes } from "./routes/support.js";
+import { ApiError } from "./lib/errors.js";
 
 export async function buildApp() {
-  const app = Fastify({ logger: env.nodeEnv !== "test" });
+  const app = Fastify({
+    // The API runs behind a proxy in production; without this every visitor shares one IP and one rate limit.
+    trustProxy: true,
+    // Signed file links are longer than the default limit of 100 characters.
+    maxParamLength: 1000,
+    logger:
+      env.nodeEnv === "test"
+        ? false
+        : {
+            serializers: {
+              // Realtime and file links carry a token in the URL. Keep it out of the logs.
+              req: (req) => ({
+                method: req.method,
+                url: req.url.replace(/(token=|\/files\/signed\/)[^&]+/, "$1…"),
+              }),
+            },
+          },
+  });
 
   await app.register(cors, {
     origin: true,
@@ -35,7 +55,7 @@ export async function buildApp() {
   });
 
   await app.register(rateLimit, {
-    max: 120,
+    max: 400,
     timeWindow: "1 minute",
   });
 
@@ -52,10 +72,15 @@ export async function buildApp() {
   });
 
   app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof ApiError) {
+      return reply.code(error.statusCode).send({ error: error.code, message: error.message, messageAr: error.messageAr });
+    }
     if (error instanceof ZodError) {
+      const issue = error.issues[0];
       return reply.code(400).send({
         error: "VALIDATION_ERROR",
-        message: "Invalid request payload",
+        message: issue ? `${issue.path.join(".")}: ${issue.message}` : "Invalid request",
+        messageAr: "راجع البيانات المدخلة وحاول مرة أخرى",
         details: error.flatten(),
       });
     }
@@ -65,7 +90,9 @@ export async function buildApp() {
     }
     return reply.code(statusCode).send({
       error: (error as { code?: string }).code ?? "INTERNAL_ERROR",
-      message: (error as Error).message || "Unexpected server error",
+      // Internal details (SQL, stack hints) stay in the log.
+      message: statusCode >= 500 ? "Something went wrong. Try again." : (error as Error).message,
+      messageAr: statusCode === 429 ? "طلبات كثيرة. انتظر قليلًا ثم حاول مرة أخرى." : "حدث خطأ. حاول مرة أخرى.",
     });
   });
 
@@ -78,13 +105,15 @@ export async function buildApp() {
   await app.register(
     async (v1) => {
       await v1.register(authRoutes, { prefix: "/auth" });
-      await v1.register(activationRoutes, { prefix: "/vehicle-activation" });
       await v1.register(garageRoutes);
       await v1.register(bookingRoutes);
       await v1.register(invoicesLoyaltyRoutes);
       await v1.register(roadsideRoutes);
       await v1.register(notificationsFilesRoutes);
-      await v1.register(partnerAdminRoutes);
+      await v1.register(productRoutes);
+      await v1.register(supportRoutes);
+      await v1.register(partnerRoutes);
+      await v1.register(adminRoutes);
     },
     { prefix: "/api/v1" }
   );

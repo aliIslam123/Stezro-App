@@ -1,32 +1,29 @@
 import type { Config } from "tailwindcss";
 
+const role = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+
+/** Colour roles live in globals.css, one set per theme, and match the mobile app. */
 const config: Config = {
   darkMode: "class",
-  content: ["./src/**/*.{js,ts,jsx,tsx,mdx}"],
+  content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        champagne: "#D8B677",
-        "champagne-light": "#B9A487",
-        "pulse-teal": "#26E3D1",
-        "light-primary": "#8A6B3F",
-        "light-pulse": "#166E67",
-        "light-surface": "#F7F5F0",
-        "light-surface-secondary": "#EFECE4",
-        "light-surface-card": "#FFFFFF",
-        "light-outline": "#D4CFC4",
-        "dark-primary": "#D8B677",
-        "dark-pulse": "#26E3D1",
-        "dark-surface": "#0A0B0C",
-        "dark-surface-secondary": "#0F1A1D",
-        "dark-surface-card": "#171A1D",
-        "dark-outline": "#2B3236",
+        page: role("page"),
+        card: role("card"),
+        side: role("side"),
+        field: role("field"),
+        line: role("line"),
+        ink: role("ink"),
+        soft: role("soft"),
+        faint: role("faint"),
+        gold: role("gold"),
+        "on-gold": role("on-gold"),
+        good: role("good"),
+        wait: role("wait"),
+        bad: role("bad"),
       },
-      fontFamily: {
-        display: ['"Bodoni Moda"', "serif"],
-        sans: ['"Raleway"', '"IBM Plex Sans Arabic"', "sans-serif"],
-        mono: ['"Source Code Pro"', "monospace"],
-      },
+      borderRadius: { card: "10px" },
     },
   },
   plugins: [],

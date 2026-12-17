@@ -3,516 +3,471 @@ import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { authenticate, requireRole, sha256 } from "../lib/auth.js";
 import { createNotification, recordAuditLog } from "../lib/audit.js";
+import { fail, notFound } from "../lib/errors.js";
+import { assertOwnUpload, fileUrl } from "../lib/files.js";
+import { DAY, ownedVehicle } from "../lib/ownership.js";
+import { pointsFor } from "../lib/points.js";
 import { realtimeHub } from "../lib/realtime.js";
+import { reference } from "../lib/reference.js";
+import { getSettings } from "../lib/settings.js";
 
-async function calculatePointsForInvoice(
-  tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0],
-  invoice: { amountEgp: number; serviceCategory: string; partnerId: string | null }
-): Promise<{ points: number; ruleVersion: string }> {
-  const rules = await tx.loyaltyRule.findMany({ where: { activeStatus: true } });
+const CATEGORIES = ["SERVICE_BAY", "ROAD_READY", "ROADSIDE", "DETAIL_BAY", "PARTS_DESK", "STERZO_SELECT"] as const;
 
-  const baseRule = rules.find((r) => r.ruleType === "BASE_RATE");
-  const baseRate = baseRule?.pointsPer100Egp ?? 10; // default 10 pts per 100 EGP
-  let points = Math.floor((invoice.amountEgp / 100) * baseRate);
-
-  const categoryRule = rules.find(
-    (r) => r.ruleType === "CATEGORY_MULTIPLIER" && r.serviceCategory === invoice.serviceCategory
-  );
-  if (categoryRule) {
-    points = Math.floor(points * categoryRule.multiplier);
+async function assertPrivilegesOn() {
+  if (!(await getSettings()).privilegesEnabled) {
+    fail(403, "PRIVILEGES_DISABLED", "Owner Privileges are not available now", "امتيازات المالك غير متاحة الآن");
   }
-
-  const thresholdRules = rules.filter(
-    (r) => r.ruleType === "THRESHOLD_BONUS" && invoice.amountEgp >= r.minInvoiceAmount
-  );
-  for (const tr of thresholdRules) {
-    points += tr.bonusPoints;
-  }
-
-  const promoRule = rules.find(
-    (r) =>
-      r.ruleType === "PROMOTION" &&
-      (!r.partnerId || r.partnerId === invoice.partnerId) &&
-      invoice.amountEgp >= r.minInvoiceAmount
-  );
-  if (promoRule) {
-    points += promoRule.bonusPoints;
-  }
-
-  return {
-    points: Math.max(0, points),
-    ruleVersion: `rules:${rules.map((r) => r.id).join(",") || "default"}`,
-  };
 }
 
+/** A voucher that passed its date stops working even if nobody touched it. */
+export const isUsable = (r: { status: string; expiresAt: Date | null }) =>
+  r.status === "PENDING" && (!r.expiresAt || r.expiresAt > new Date());
+
 export async function invoicesLoyaltyRoutes(app: FastifyInstance) {
-  // 1. Upload Invoice (Customer or Partner; never credits points directly)
-  app.post("/invoices", { preHandler: [requireRole("CUSTOMER", "PARTNER", "ADMIN")] }, async (request, reply) => {
+  // ---------- Invoices ----------
+
+  app.post("/invoices", { preHandler: [requireRole("CUSTOMER", "PARTNER")] }, async (request, reply) => {
     const body = z
       .object({
-        customerId: z.string().optional(),
         vehicleId: z.string(),
         bookingId: z.string().optional(),
-        providerName: z.string().min(2),
-        invoiceNumber: z.string().min(1),
-        invoiceDate: z.string(),
-        amountEgp: z.number().positive(),
-        serviceCategory: z.string().min(2),
+        providerName: z.string().trim().min(2).max(120),
+        invoiceNumber: z.string().trim().min(1).max(60),
+        invoiceDate: z.coerce.date().max(new Date(Date.now() + DAY), "The date cannot be in the future"),
+        amountEgp: z.number().positive().max(5_000_000),
+        serviceCategory: z.enum(CATEGORIES),
         filePath: z.string().min(1),
-        fileHash: z.string().optional(),
+        fileHash: z.string().max(128).optional(),
       })
       .parse(request.body);
+    assertOwnUpload(body.filePath, request.user.userId);
 
-    let customerId = body.customerId;
+    let customerId = request.user.customerId;
     let partnerId: string | null = null;
-
     if (request.user.accountType === "CUSTOMER") {
-      customerId = request.user.customerId!;
-      const owned = await prisma.vehicleOwnership.findFirst({
-        where: { customerId, vehicleId: body.vehicleId, ownershipStatus: "ACTIVE" },
-      });
-      if (!owned) return reply.code(403).send({ error: "VEHICLE_ACCESS_DENIED" });
-    } else if (request.user.accountType === "PARTNER") {
+      await ownedVehicle(customerId, body.vehicleId);
+    } else {
+      // A partner may only invoice a vehicle it actually worked on.
       partnerId = request.user.partnerId!;
-      if (body.bookingId) {
-        const booking = await prisma.booking.findUnique({ where: { id: body.bookingId } });
-        if (!booking || booking.partnerId !== partnerId) {
-          return reply.code(403).send({ error: "FORBIDDEN" });
-        }
-        customerId = booking.customerId;
-      }
-      if (!customerId) {
-        const ownership = await prisma.vehicleOwnership.findFirst({
-          where: { vehicleId: body.vehicleId, ownershipStatus: "ACTIVE" },
-        });
-        customerId = ownership?.customerId;
-      }
+      const job = await prisma.booking.findFirst({
+        where: { partnerId, vehicleId: body.vehicleId, ...(body.bookingId ? { id: body.bookingId } : {}) },
+        orderBy: { createdAt: "desc" },
+      });
+      if (!job) fail(403, "FORBIDDEN", "This vehicle has no job with you", "لا توجد مهمة لهذه السيارة لديك");
+      customerId = job!.customerId;
     }
 
-    if (!customerId) {
-      return reply.code(400).send({ error: "CUSTOMER_REQUIRED", message: "Could not resolve customer for invoice" });
-    }
-
-    const effectiveFileHash = body.fileHash ?? sha256(`${body.filePath}:${body.invoiceNumber}:${body.amountEgp}`);
-
-    // Duplicate detection: check same fileHash or same (providerName + invoiceNumber) already verified/pending
-    const existingDup = await prisma.invoice.findFirst({
+    const fileHash = body.fileHash ?? sha256(`${body.filePath}:${body.invoiceNumber}`);
+    const duplicate = await prisma.invoice.findFirst({
       where: {
+        verificationStatus: { not: "REJECTED" },
         OR: [
-          { fileHash: effectiveFileHash },
-          {
-            providerName: body.providerName,
-            invoiceNumber: body.invoiceNumber,
-            verificationStatus: { in: ["PENDING_REVIEW", "UNDER_REVIEW", "VERIFIED"] },
-          },
+          { fileHash },
+          { invoiceNumber: body.invoiceNumber, providerName: { equals: body.providerName, mode: "insensitive" } },
+          ...(body.bookingId ? [{ bookingId: body.bookingId }] : []),
         ],
       },
     });
-
     const invoice = await prisma.invoice.create({
       data: {
-        customerId,
-        vehicleId: body.vehicleId,
+        ...body,
+        fileHash,
+        customerId: customerId!,
         partnerId,
-        bookingId: body.bookingId,
         uploadedByUserId: request.user.userId,
         uploadedByRole: request.user.accountType,
-        providerName: body.providerName,
-        invoiceNumber: body.invoiceNumber,
-        invoiceDate: new Date(body.invoiceDate),
-        amountEgp: body.amountEgp,
-        serviceCategory: body.serviceCategory,
-        filePath: body.filePath,
-        fileHash: effectiveFileHash,
-        verificationStatus: "PENDING_REVIEW",
-        isDuplicateSuspect: Boolean(existingDup),
+        isDuplicateSuspect: Boolean(duplicate),
       },
     });
-
-    realtimeHub.publish({
-      type: "invoice.submitted",
-      targetRoles: ["ADMIN"],
-      payload: { invoice },
-    });
-
-    return reply.code(201).send(invoice);
+    realtimeHub.publish({ type: "invoice.submitted", targetRoles: ["ADMIN"], payload: { invoiceId: invoice.id } });
+    return reply.code(201).send({ id: invoice.id, verificationStatus: invoice.verificationStatus });
   });
 
-  // 2. List Invoices (Role-scoped)
   app.get("/invoices", { preHandler: [authenticate] }, async (request) => {
     const { status } = request.query as { status?: string };
-    const where: Record<string, unknown> = {};
-    if (request.user.accountType === "CUSTOMER") {
-      where.customerId = request.user.customerId;
-    } else if (request.user.accountType === "PARTNER") {
-      where.partnerId = request.user.partnerId;
-    }
-    if (status) where.verificationStatus = status;
-
+    const { accountType, customerId, partnerId } = request.user;
+    const rules = await prisma.loyaltyRule.findMany({ where: { activeStatus: true } });
     const invoices = await prisma.invoice.findMany({
-      where,
+      where: {
+        ...(accountType === "CUSTOMER" ? { customerId } : accountType === "PARTNER" ? { partnerId } : {}),
+        ...(status ? { verificationStatus: status } : {}),
+      },
       include: {
         customer: { include: { user: { select: { name: true, phone: true } } } },
         vehicle: { select: { id: true, sterzoId: true, make: true, model: true, year: true } },
         partner: { select: { id: true, businessName: true } },
         reviews: { orderBy: { createdAt: "desc" } },
+        pointsLedger: { where: { transactionType: "EARN" }, select: { points: true } },
       },
       orderBy: { createdAt: "desc" },
+      take: 300,
     });
-
-    return { items: invoices };
+    return {
+      items: invoices.map(({ filePath, fileHash: _hash, customer, pointsLedger, ...i }) => ({
+        ...i,
+        customer: { id: customer.id, name: customer.user.name, phone: accountType === "ADMIN" ? customer.user.phone : null },
+        fileUrl: fileUrl(filePath),
+        points: pointsLedger[0]?.points ?? pointsFor(rules, i),
+      })),
+    };
   });
 
-  // 3. Admin Review Invoice (Approve / Reject / Needs Info) — Atomic Idempotent Points Credit
-  app.post("/invoices/:id/review", { preHandler: [requireRole("ADMIN")] }, async (request, reply) => {
+  app.post("/invoices/:id/review", { preHandler: [requireRole("ADMIN")] }, async (request) => {
     const { id } = request.params as { id: string };
     const body = z
       .object({
         decision: z.enum(["VERIFIED", "REJECTED", "NEEDS_INFO"]),
-        reason: z.string().optional(),
-        notes: z.string().optional(),
+        reason: z.string().trim().max(500).optional(),
+        notes: z.string().trim().max(1000).optional(),
       })
+      .refine((b) => b.decision === "VERIFIED" || b.reason, { message: "Write a reason for the owner", path: ["reason"] })
       .parse(request.body);
-
-    try {
-      const result = await prisma.$transaction(async (tx) => {
-        const invoice = await tx.invoice.findUnique({
-          where: { id },
-          include: { customer: true },
-        });
-        if (!invoice) throw { status: 404, error: "INVOICE_NOT_FOUND" };
-        if (invoice.verificationStatus === "VERIFIED") {
-          throw { status: 409, error: "ALREADY_VERIFIED", message: "Invoice already verified; duplicate points prevented" };
-        }
-
-        const updatedInvoice = await tx.invoice.update({
-          where: { id },
-          data: { verificationStatus: body.decision },
-        });
-
-        await tx.invoiceReview.create({
-          data: {
-            invoiceId: id,
-            adminId: request.user.userId,
-            decision: body.decision,
-            reason: body.reason,
-            notes: body.notes,
-          },
-        });
-
-        let ledgerEntry = null;
-        if (body.decision === "VERIFIED") {
-          // Idempotency check: ensure no EARN entry exists for this invoice
-          const existingEarn = await tx.pointsLedger.findFirst({
-            where: { invoiceId: id, transactionType: "EARN" },
-          });
-          if (existingEarn) {
-            throw { status: 409, error: "DUPLICATE_POINTS_BLOCKED", message: "Points already credited for this invoice" };
-          }
-
-          const { points, ruleVersion } = await calculatePointsForInvoice(tx, invoice);
-
-          if (points > 0) {
-            ledgerEntry = await tx.pointsLedger.create({
-              data: {
-                customerId: invoice.customerId,
-                invoiceId: id,
-                transactionType: "EARN",
-                points,
-                ruleVersion,
-                reference: `PTS-INV-${id.slice(-8).toUpperCase()}`,
-                reason: `Verified invoice ${invoice.invoiceNumber} (${invoice.amountEgp} EGP)`,
-                actorId: request.user.userId,
-              },
-            });
-
-            await tx.customer.update({
-              where: { id: invoice.customerId },
-              data: {
-                pointsBalance: { increment: points },
-                approvedPoints: { increment: points },
-              },
-            });
-          }
-        }
-
-        return { updatedInvoice, ledgerEntry, customerUserId: invoice.customer.userId };
-      });
-
-      await recordAuditLog({
-        actorId: request.user.userId,
-        action: `INVOICE_${body.decision}`,
-        entityType: "Invoice",
-        entityId: id,
-        afterData: { decision: body.decision, pointsCredited: result.ledgerEntry?.points ?? 0 },
-      });
-
-      await createNotification({
-        userId: result.customerUserId,
-        type: body.decision === "VERIFIED" ? "INVOICE_VERIFIED" : "INVOICE_REVIEWED",
-        title:
-          body.decision === "VERIFIED"
-            ? `Invoice Verified (+${result.ledgerEntry?.points ?? 0} pts)`
-            : `Invoice ${body.decision.replaceAll("_", " ")}`,
-        titleAr:
-          body.decision === "VERIFIED"
-            ? `تم اعتماد الفاتورة (+${result.ledgerEntry?.points ?? 0} نقطة)`
-            : `تحديث مراجعة الفاتورة`,
-        body:
-          body.decision === "VERIFIED"
-            ? `Your invoice ${result.updatedInvoice.invoiceNumber} was verified. ${result.ledgerEntry?.points ?? 0} points credited.`
-            : `Your invoice ${result.updatedInvoice.invoiceNumber} status: ${body.decision}. ${body.reason ?? ""}`,
-        deepLink: "sterzo://rewards",
-        referenceId: id,
-      });
-
-      realtimeHub.publish({
-        type: "invoice.reviewed",
-        targetUserIds: [result.customerUserId],
-        targetRoles: ["ADMIN", "CUSTOMER"],
-        payload: { invoice: result.updatedInvoice, ledgerEntry: result.ledgerEntry },
-      });
-
-      if (result.ledgerEntry) {
-        realtimeHub.publish({
-          type: "points.credited",
-          targetUserIds: [result.customerUserId],
-          payload: { points: result.ledgerEntry.points, invoiceId: id },
-        });
-      }
-
-      return result;
-    } catch (err: unknown) {
-      const e = err as { status?: number; error?: string; message?: string };
-      if (e?.status) return reply.code(e.status).send({ error: e.error, message: e.message });
-      throw err;
-    }
-  });
-
-  // 4. Customer Loyalty Summary
-  app.get("/loyalty/summary", { preHandler: [requireRole("CUSTOMER")] }, async (request) => {
-    const customerId = request.user.customerId!;
-    const customer = await prisma.customer.findUnique({ where: { id: customerId } });
-    const ledger = await prisma.pointsLedger.findMany({
-      where: { customerId },
-      orderBy: { createdAt: "desc" },
-    });
-    const pendingInvoices = await prisma.invoice.findMany({
-      where: { customerId, verificationStatus: { in: ["PENDING_REVIEW", "UNDER_REVIEW", "UPLOADED"] } },
-    });
-    const estimatedPendingPoints = pendingInvoices.reduce((acc, inv) => acc + Math.floor((inv.amountEgp / 100) * 10), 0);
-
-    return {
-      pointsBalance: customer?.pointsBalance ?? 0,
-      approvedPoints: customer?.approvedPoints ?? 0,
-      pendingPoints: estimatedPendingPoints,
-      ledger,
-    };
-  });
-
-  // 5. Loyalty Rules (Admin configurable)
-  app.get("/loyalty/rules", { preHandler: [requireRole("ADMIN")] }, async () => {
-    const rules = await prisma.loyaltyRule.findMany({ orderBy: { createdAt: "desc" } });
-    return { items: rules };
-  });
-
-  app.post("/loyalty/rules", { preHandler: [requireRole("ADMIN")] }, async (request, reply) => {
-    const body = z
-      .object({
-        name: z.string().min(2),
-        ruleType: z.enum(["BASE_RATE", "CATEGORY_MULTIPLIER", "THRESHOLD_BONUS", "PROMOTION"]),
-        serviceCategory: z.string().optional(),
-        partnerId: z.string().optional(),
-        minInvoiceAmount: z.number().min(0).default(0),
-        pointsPer100Egp: z.number().min(0).default(10),
-        multiplier: z.number().min(0.1).default(1),
-        bonusPoints: z.number().int().min(0).default(0),
-        activeStatus: z.boolean().default(true),
-      })
-      .parse(request.body);
-
-    const rule = await prisma.loyaltyRule.create({ data: body });
-    return reply.code(201).send(rule);
-  });
-
-  app.patch("/loyalty/rules/:id", { preHandler: [requireRole("ADMIN")] }, async (request) => {
-    const { id } = request.params as { id: string };
-    const body = z
-      .object({
-        activeStatus: z.boolean().optional(),
-        pointsPer100Egp: z.number().min(0).optional(),
-        multiplier: z.number().min(0.1).optional(),
-        bonusPoints: z.number().int().min(0).optional(),
-      })
-      .parse(request.body);
-    return prisma.loyaltyRule.update({ where: { id }, data: body });
-  });
-
-  // 6. Admin Manual Points Adjustment
-  app.post("/loyalty/adjust", { preHandler: [requireRole("ADMIN")] }, async (request, reply) => {
-    const body = z
-      .object({
-        customerId: z.string(),
-        points: z.number().int().refine((n) => n !== 0, "Points delta cannot be zero"),
-        reason: z.string().min(3),
-      })
-      .parse(request.body);
+    const settings = await getSettings();
 
     const result = await prisma.$transaction(async (tx) => {
-      const customer = await tx.customer.findUnique({ where: { id: body.customerId } });
-      if (!customer) throw { status: 404, error: "CUSTOMER_NOT_FOUND" };
-      if (customer.pointsBalance + body.points < 0) {
-        throw { status: 400, error: "INSUFFICIENT_BALANCE", message: "Adjustment would result in negative balance" };
+      // The guarded update decides the winner, so points can never be credited twice.
+      const claimed = await tx.invoice.updateMany({
+        where: { id, verificationStatus: { notIn: ["VERIFIED"] } },
+        data: { verificationStatus: body.decision },
+      });
+      const invoice = (await tx.invoice.findUnique({ where: { id }, include: { customer: true } })) ?? notFound("Invoice");
+      if (claimed.count === 0) {
+        fail(409, "ALREADY_VERIFIED", "This invoice is already verified", "تم اعتماد هذه الفاتورة بالفعل");
       }
+      await tx.invoiceReview.create({ data: { invoiceId: id, adminId: request.user.userId, ...body } });
 
-      const ledger = await tx.pointsLedger.create({
-        data: {
-          customerId: body.customerId,
-          transactionType: "ADJUSTMENT",
-          points: body.points,
-          reference: `PTS-ADJ-${Date.now()}`,
-          reason: body.reason,
-          actorId: request.user.userId,
-        },
-      });
-
-      const updatedCustomer = await tx.customer.update({
-        where: { id: body.customerId },
-        data: { pointsBalance: { increment: body.points } },
-      });
-
-      return { ledger, pointsBalance: updatedCustomer.pointsBalance };
+      let points = 0;
+      if (body.decision === "VERIFIED" && settings.privilegesEnabled) {
+        const rules = await tx.loyaltyRule.findMany({ where: { activeStatus: true } });
+        points = pointsFor(rules, invoice);
+        if (points > 0) {
+          await tx.pointsLedger.create({
+            data: {
+              customerId: invoice.customerId,
+              invoiceId: id,
+              transactionType: "EARN",
+              points,
+              ruleVersion: rules.map((r) => r.id).join(","),
+              reference: `PTS-INV-${id}`,
+              reason: `${invoice.providerName} · ${invoice.invoiceNumber}`,
+              actorId: request.user.userId,
+            },
+          });
+          await tx.customer.update({
+            where: { id: invoice.customerId },
+            data: { pointsBalance: { increment: points }, approvedPoints: { increment: points } },
+          });
+        }
+      }
+      return { invoice, points };
     });
 
     await recordAuditLog({
       actorId: request.user.userId,
-      action: "POINTS_MANUAL_ADJUSTMENT",
-      entityType: "Customer",
-      entityId: body.customerId,
-      afterData: body,
+      action: `INVOICE_${body.decision}`,
+      entityType: "Invoice",
+      entityId: id,
+      afterData: { ...body, pointsCredited: result.points },
     });
 
-    return reply.code(201).send(result);
-  });
-
-  // 7. Rewards Catalog & Redemption
-  app.get("/rewards", async () => {
-    const rewards = await prisma.reward.findMany({
-      where: { activeStatus: true },
-      orderBy: { pointsRequired: "asc" },
+    const { invoice, points } = result;
+    const copy = {
+      VERIFIED: [
+        points > 0 ? `Invoice verified · +${points} points` : "Invoice verified",
+        points > 0 ? `تم اعتماد الفاتورة · +${points} نقطة` : "تم اعتماد الفاتورة",
+      ],
+      REJECTED: ["Invoice not accepted", "لم يتم قبول الفاتورة"],
+      NEEDS_INFO: ["Invoice needs more information", "الفاتورة تحتاج معلومات إضافية"],
+    }[body.decision];
+    await createNotification({
+      userId: invoice.customer.userId,
+      type: "INVOICE_REVIEWED",
+      title: copy[0],
+      titleAr: copy[1],
+      body: body.reason ?? `${invoice.providerName} · ${invoice.invoiceNumber}`,
+      bodyAr: body.reason ?? `${invoice.providerName} · ${invoice.invoiceNumber}`,
+      deepLink: settings.privilegesEnabled ? "/privileges" : "/logbook",
+      referenceId: id,
     });
-    return { items: rewards };
+    realtimeHub.publish({ type: "invoice.reviewed", targetRoles: ["ADMIN"], payload: { invoiceId: id } });
+    realtimeHub.publish({ type: "invoice.reviewed", targetUserIds: [invoice.customer.userId], payload: { invoiceId: id, points } });
+    return { id, verificationStatus: body.decision, points };
   });
 
-  app.post("/rewards", { preHandler: [requireRole("ADMIN")] }, async (request, reply) => {
-    const body = z
-      .object({
-        name: z.string().min(2),
-        nameAr: z.string().optional(),
-        description: z.string().optional(),
-        rewardType: z.enum(["DISCOUNT", "FREE_SERVICE", "PARTNER_OFFER"]),
-        pointsRequired: z.number().int().positive(),
-        stockCount: z.number().int().positive().optional(),
-      })
-      .parse(request.body);
-    const reward = await prisma.reward.create({ data: body });
-    return reply.code(201).send(reward);
+  // ---------- Owner Privileges: customer ----------
+
+  app.get("/loyalty/summary", { preHandler: [requireRole("CUSTOMER")] }, async (request) => {
+    await assertPrivilegesOn();
+    const customerId = request.user.customerId!;
+    const [customer, ledger, pending, rules, redemptions] = await Promise.all([
+      prisma.customer.findUniqueOrThrow({ where: { id: customerId } }),
+      prisma.pointsLedger.findMany({ where: { customerId }, orderBy: { createdAt: "desc" }, take: 50 }),
+      prisma.invoice.findMany({
+        where: { customerId, verificationStatus: { in: ["UPLOADED", "PENDING_REVIEW", "UNDER_REVIEW", "NEEDS_INFO"] } },
+      }),
+      prisma.loyaltyRule.findMany({ where: { activeStatus: true } }),
+      prisma.redemption.findMany({ where: { customerId }, include: { reward: true }, orderBy: { createdAt: "desc" }, take: 30 }),
+    ]);
+    const base = rules.find((r) => r.ruleType === "BASE_RATE");
+    return {
+      pointsBalance: customer.pointsBalance,
+      pendingPoints: pending.reduce((sum, i) => sum + pointsFor(rules, i), 0),
+      pendingInvoices: pending.length,
+      pointsPer100Egp: base?.pointsPer100Egp ?? 0,
+      ledger: ledger.map((l) => ({ id: l.id, type: l.transactionType, points: l.points, reason: l.reason, createdAt: l.createdAt })),
+      redemptions: redemptions.map((r) => ({
+        id: r.id,
+        code: isUsable(r) ? r.code : null,
+        status: r.status === "PENDING" && !isUsable(r) ? "EXPIRED" : r.status,
+        pointsUsed: r.pointsUsed,
+        expiresAt: r.expiresAt,
+        createdAt: r.createdAt,
+        name: r.reward.name,
+        nameAr: r.reward.nameAr,
+      })),
+    };
+  });
+
+  app.get("/rewards", { preHandler: [authenticate] }, async (request) => {
+    if (request.user.accountType !== "ADMIN") await assertPrivilegesOn();
+    return {
+      items: await prisma.reward.findMany({
+        where: request.user.accountType === "ADMIN" ? {} : { activeStatus: true },
+        orderBy: { pointsRequired: "asc" },
+      }),
+    };
   });
 
   app.post("/rewards/:id/redeem", { preHandler: [requireRole("CUSTOMER")] }, async (request, reply) => {
+    await assertPrivilegesOn();
     const { id } = request.params as { id: string };
     const customerId = request.user.customerId!;
-
-    try {
-      const result = await prisma.$transaction(async (tx) => {
-        const reward = await tx.reward.findUnique({ where: { id } });
-        if (!reward || !reward.activeStatus) {
-          throw { status: 404, error: "REWARD_UNAVAILABLE", message: "Reward is not available" };
-        }
-        if (reward.stockCount !== null && reward.stockCount <= 0) {
-          throw { status: 409, error: "REWARD_OUT_OF_STOCK" };
-        }
-
-        // Atomic balance check-and-decrement
-        const updatedCustomer = await tx.customer.updateMany({
-          where: {
-            id: customerId,
-            pointsBalance: { gte: reward.pointsRequired },
-          },
-          data: {
-            pointsBalance: { decrement: reward.pointsRequired },
-          },
-        });
-
-        if (updatedCustomer.count === 0) {
-          throw { status: 400, error: "INSUFFICIENT_POINTS", message: "Not enough points to redeem this reward" };
-        }
-
-        if (reward.stockCount !== null) {
-          await tx.reward.update({
-            where: { id: reward.id },
-            data: { stockCount: { decrement: 1 } },
-          });
-        }
-
-        const code = `STZ-RWD-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-        const redemption = await tx.redemption.create({
-          data: {
-            customerId,
-            rewardId: reward.id,
-            pointsUsed: reward.pointsRequired,
-            code,
-            status: "PENDING",
-          },
-          include: { reward: true },
-        });
-
-        await tx.pointsLedger.create({
-          data: {
-            customerId,
-            redemptionId: redemption.id,
-            transactionType: "REDEEM",
-            points: -reward.pointsRequired,
-            reference: `PTS-RDM-${redemption.id.slice(-8).toUpperCase()}`,
-            reason: `Redeemed: ${reward.name}`,
-            actorId: request.user.userId,
-          },
-        });
-
-        return redemption;
+    const redemption = await prisma.$transaction(async (tx) => {
+      const reward = (await tx.reward.findFirst({ where: { id, activeStatus: true } })) ?? notFound("Reward");
+      const paid = await tx.customer.updateMany({
+        where: { id: customerId, pointsBalance: { gte: reward.pointsRequired } },
+        data: { pointsBalance: { decrement: reward.pointsRequired } },
       });
-
-      await createNotification({
-        userId: request.user.userId,
-        type: "REWARD_REDEEMED",
-        title: "Reward Redeemed",
-        titleAr: "تم استبدال المكافأة",
-        body: `Your voucher code is ${result.code} for ${result.reward.name}.`,
-        deepLink: "sterzo://rewards",
-        referenceId: result.id,
+      if (paid.count === 0) fail(400, "INSUFFICIENT_POINTS", "You need more points for this", "رصيد نقاطك لا يكفي لهذه المكافأة");
+      if (reward.stockCount !== null) {
+        const taken = await tx.reward.updateMany({
+          where: { id, stockCount: { gt: 0 } },
+          data: { stockCount: { decrement: 1 } },
+        });
+        if (taken.count === 0) fail(409, "REWARD_OUT_OF_STOCK", "This reward has run out", "نفدت هذه المكافأة");
+      }
+      const created = await tx.redemption.create({
+        data: {
+          customerId,
+          rewardId: id,
+          pointsUsed: reward.pointsRequired,
+          code: reference("STZ", 8),
+          expiresAt: new Date(Date.now() + reward.validDays * DAY),
+        },
+        include: { reward: true },
       });
-
-      realtimeHub.publish({
-        type: "reward.redeemed",
-        targetUserIds: [request.user.userId],
-        payload: { redemption: result },
+      await tx.pointsLedger.create({
+        data: {
+          customerId,
+          redemptionId: created.id,
+          transactionType: "REDEEM",
+          points: -reward.pointsRequired,
+          reference: `PTS-RDM-${created.id}`,
+          reason: reward.name,
+          actorId: request.user.userId,
+        },
       });
-
-      return reply.code(201).send(result);
-    } catch (err: unknown) {
-      const e = err as { status?: number; error?: string; message?: string };
-      if (e?.status) return reply.code(e.status).send({ error: e.error, message: e.message });
-      throw err;
-    }
+      return created;
+    });
+    return reply.code(201).send({
+      id: redemption.id,
+      code: redemption.code,
+      status: redemption.status,
+      expiresAt: redemption.expiresAt,
+      name: redemption.reward.name,
+      nameAr: redemption.reward.nameAr,
+    });
   });
 
-  app.get("/redemptions", { preHandler: [authenticate] }, async (request) => {
-    const where = request.user.accountType === "CUSTOMER" ? { customerId: request.user.customerId } : {};
-    const items = await prisma.redemption.findMany({
-      where,
-      include: { reward: true, customer: { include: { user: { select: { name: true, phone: true } } } } },
-      orderBy: { createdAt: "desc" },
+  // ---------- Vouchers: partner checks, then uses ----------
+
+  const voucherCode = z.object({ code: z.string().trim().toUpperCase().min(6).max(24) });
+
+  async function findVoucher(code: string) {
+    const found = await prisma.redemption.findUnique({
+      where: { code },
+      include: { reward: true, customer: { include: { user: { select: { id: true, name: true } } } } },
     });
-    return { items };
+    if (!found || !isUsable(found)) {
+      fail(404, "VOUCHER_INVALID", "This code is not valid or was already used", "الكود غير صالح أو تم استخدامه من قبل");
+    }
+    return found!;
+  }
+
+  app.post("/partner/vouchers/check", { preHandler: [requireRole("PARTNER")] }, async (request) => {
+    const v = await findVoucher(voucherCode.parse(request.body).code);
+    if (v.reward.partnerId && v.reward.partnerId !== request.user.partnerId) {
+      fail(403, "VOUCHER_OTHER_PARTNER", "This voucher is for another partner", "هذا الكود مخصص لشريك آخر");
+    }
+    return { code: v.code, name: v.reward.name, nameAr: v.reward.nameAr, valueEgp: v.reward.valueEgp, customerName: v.customer.user.name, expiresAt: v.expiresAt };
+  });
+
+  app.post("/partner/vouchers/use", { preHandler: [requireRole("PARTNER")] }, async (request) => {
+    const v = await findVoucher(voucherCode.parse(request.body).code);
+    if (v.reward.partnerId && v.reward.partnerId !== request.user.partnerId) {
+      fail(403, "VOUCHER_OTHER_PARTNER", "This voucher is for another partner", "هذا الكود مخصص لشريك آخر");
+    }
+    const used = await prisma.redemption.updateMany({
+      where: { id: v.id, status: "PENDING" },
+      data: { status: "FULFILLED", partnerId: request.user.partnerId, fulfilledAt: new Date() },
+    });
+    if (used.count === 0) fail(409, "VOUCHER_INVALID", "This code was just used", "تم استخدام هذا الكود للتو");
+    const partner = await prisma.partner.findUniqueOrThrow({ where: { id: request.user.partnerId! } });
+    await createNotification({
+      userId: v.customer.user.id,
+      type: "VOUCHER_USED",
+      title: "Voucher used",
+      titleAr: "تم استخدام القسيمة",
+      body: `${v.reward.name} at ${partner.businessName}`,
+      bodyAr: `${v.reward.nameAr ?? v.reward.name} لدى ${partner.businessNameAr ?? partner.businessName}`,
+      deepLink: "/privileges",
+      referenceId: v.id,
+    });
+    return { success: true };
+  });
+
+  // ---------- Owner Privileges: admin ----------
+
+  const admin = { preHandler: [requireRole("ADMIN")] };
+
+  app.get("/loyalty/rules", admin, async () => ({
+    items: await prisma.loyaltyRule.findMany({ orderBy: [{ activeStatus: "desc" }, { createdAt: "asc" }] }),
+  }));
+
+  const ruleBody = z.object({
+    name: z.string().trim().min(2).max(120),
+    ruleType: z.enum(["BASE_RATE", "CATEGORY_MULTIPLIER", "THRESHOLD_BONUS", "PROMOTION"]),
+    serviceCategory: z.enum(CATEGORIES).nullable().optional(),
+    partnerId: z.string().nullable().optional(),
+    minInvoiceAmount: z.number().min(0).optional(),
+    pointsPer100Egp: z.number().min(0).max(100).optional(),
+    multiplier: z.number().min(0.1).max(10).optional(),
+    bonusPoints: z.number().int().min(0).max(100_000).optional(),
+    maxPoints: z.number().int().min(1).nullable().optional(),
+    activeStatus: z.boolean().optional(),
+  });
+
+  app.post("/loyalty/rules", admin, async (request, reply) => {
+    const body = ruleBody.parse(request.body);
+    const rule = await prisma.$transaction(async (tx) => {
+      // Two active base rates would make the result depend on row order.
+      if (body.ruleType === "BASE_RATE") {
+        await tx.loyaltyRule.updateMany({ where: { ruleType: "BASE_RATE" }, data: { activeStatus: false } });
+      }
+      return tx.loyaltyRule.create({ data: body });
+    });
+    await recordAuditLog({ actorId: request.user.userId, action: "POINTS_RULE_CREATED", entityType: "LoyaltyRule", entityId: rule.id, afterData: rule });
+    return reply.code(201).send(rule);
+  });
+
+  app.patch("/loyalty/rules/:id", admin, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = ruleBody.omit({ ruleType: true }).partial().parse(request.body);
+    const before = (await prisma.loyaltyRule.findUnique({ where: { id } })) ?? notFound("Rule");
+    const rule = await prisma.$transaction(async (tx) => {
+      if (before.ruleType === "BASE_RATE" && body.activeStatus) {
+        await tx.loyaltyRule.updateMany({ where: { ruleType: "BASE_RATE", id: { not: id } }, data: { activeStatus: false } });
+      }
+      return tx.loyaltyRule.update({ where: { id }, data: body });
+    });
+    await recordAuditLog({ actorId: request.user.userId, action: "POINTS_RULE_UPDATED", entityType: "LoyaltyRule", entityId: id, beforeData: before, afterData: rule });
+    return rule;
+  });
+
+  app.post("/loyalty/adjust", admin, async (request, reply) => {
+    const body = z
+      .object({
+        customerId: z.string(),
+        points: z.number().int().min(-100_000).max(100_000).refine((n) => n !== 0, "Enter a number other than zero"),
+        reason: z.string().trim().min(3).max(300),
+      })
+      .parse(request.body);
+    const balance = await prisma.$transaction(async (tx) => {
+      const changed = await tx.customer.updateMany({
+        where: { id: body.customerId, pointsBalance: { gte: -body.points } },
+        data: { pointsBalance: { increment: body.points } },
+      });
+      if (changed.count === 0) fail(400, "INSUFFICIENT_BALANCE", "The balance cannot go below zero", "لا يمكن أن يصبح الرصيد أقل من صفر");
+      await tx.pointsLedger.create({
+        data: { ...body, transactionType: "ADJUSTMENT", reference: reference("PTS-ADJ", 10), actorId: request.user.userId },
+      });
+      return (await tx.customer.findUniqueOrThrow({ where: { id: body.customerId } })).pointsBalance;
+    });
+    await recordAuditLog({ actorId: request.user.userId, action: "POINTS_ADJUSTED", entityType: "Customer", entityId: body.customerId, afterData: body });
+    return reply.code(201).send({ pointsBalance: balance });
+  });
+
+  const rewardBody = z.object({
+    name: z.string().trim().min(2).max(120),
+    nameAr: z.string().trim().max(120).optional(),
+    description: z.string().trim().max(500).optional(),
+    descriptionAr: z.string().trim().max(500).optional(),
+    rewardType: z.enum(["DISCOUNT", "FREE_SERVICE", "PARTNER_OFFER"]),
+    pointsRequired: z.number().int().positive(),
+    valueEgp: z.number().min(0).nullable().optional(),
+    validDays: z.number().int().min(1).max(730).optional(),
+    stockCount: z.number().int().min(0).nullable().optional(),
+    partnerId: z.string().nullable().optional(),
+    activeStatus: z.boolean().optional(),
+  });
+
+  app.post("/rewards", admin, async (request, reply) => reply.code(201).send(await prisma.reward.create({ data: rewardBody.parse(request.body) })));
+
+  app.patch("/rewards/:id", admin, async (request) => {
+    const { id } = request.params as { id: string };
+    return prisma.reward.update({ where: { id }, data: rewardBody.partial().parse(request.body) });
+  });
+
+  app.get("/redemptions", admin, async () => {
+    const items = await prisma.redemption.findMany({
+      include: {
+        reward: { select: { name: true, valueEgp: true } },
+        partner: { select: { businessName: true } },
+        customer: { include: { user: { select: { name: true } } } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    });
+    return {
+      items: items.map(({ customer, ...r }) => ({
+        ...r,
+        status: r.status === "PENDING" && !isUsable(r) ? "EXPIRED" : r.status,
+        customerName: customer.user.name,
+      })),
+    };
+  });
+
+  app.post("/redemptions/:id/cancel", admin, async (request) => {
+    const { id } = request.params as { id: string };
+    await prisma.$transaction(async (tx) => {
+      const cancelled = await tx.redemption.updateMany({ where: { id, status: "PENDING" }, data: { status: "CANCELLED" } });
+      if (cancelled.count === 0) fail(400, "INVALID_STATUS_TRANSITION", "Only an unused voucher can be cancelled", "يمكن إلغاء القسيمة غير المستخدمة فقط");
+      const r = await tx.redemption.findUniqueOrThrow({ where: { id }, include: { reward: true } });
+      await tx.customer.update({ where: { id: r.customerId }, data: { pointsBalance: { increment: r.pointsUsed } } });
+      await tx.reward.updateMany({ where: { id: r.rewardId, stockCount: { not: null } }, data: { stockCount: { increment: 1 } } });
+      await tx.pointsLedger.create({
+        data: {
+          customerId: r.customerId,
+          redemptionId: id,
+          transactionType: "ADJUSTMENT",
+          points: r.pointsUsed,
+          reference: `PTS-RFD-${id}`,
+          reason: `Refund: ${r.reward.name}`,
+          actorId: request.user.userId,
+        },
+      });
+    });
+    await recordAuditLog({ actorId: request.user.userId, action: "VOUCHER_CANCELLED", entityType: "Redemption", entityId: id });
+    return { success: true };
   });
 }

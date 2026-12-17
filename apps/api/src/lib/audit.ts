@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { realtimeHub } from "./realtime.js";
 
@@ -21,34 +22,23 @@ export async function recordAuditLog(params: {
   });
 }
 
-export async function createNotification(params: {
-  userId: string;
-  type: string;
-  title: string;
-  titleAr?: string;
-  body: string;
-  bodyAr?: string;
-  deepLink?: string;
-  referenceId?: string;
-}) {
-  const notif = await prisma.notification.create({
-    data: {
-      userId: params.userId,
-      type: params.type,
-      title: params.title,
-      titleAr: params.titleAr,
-      body: params.body,
-      bodyAr: params.bodyAr,
-      deepLink: params.deepLink,
-      referenceId: params.referenceId,
-    },
-  });
+export type NotificationInput = Pick<
+  Prisma.NotificationUncheckedCreateInput,
+  "userId" | "type" | "title" | "titleAr" | "body" | "bodyAr" | "deepLink" | "referenceId"
+>;
 
+/** deepLink is an in-app path: the mobile router for customers, the portal for partners and admins. */
+export async function createNotification(params: NotificationInput) {
+  const notif = await prisma.notification.create({ data: params });
   realtimeHub.publish({
     type: "notification.created",
     targetUserIds: [params.userId],
     payload: { notification: notif },
   });
-
   return notif;
+}
+
+export async function notifyAdmins(params: Omit<NotificationInput, "userId">) {
+  const admins = await prisma.user.findMany({ where: { accountType: "ADMIN", status: "ACTIVE" }, select: { id: true } });
+  for (const admin of admins) await createNotification({ ...params, userId: admin.id });
 }

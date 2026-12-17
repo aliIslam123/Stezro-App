@@ -29,3 +29,7 @@ apps/mobile/ios/Pods/
 .firebase/
 .DS_Store
 Thumbs.db
+
+# Local development database & uploads
+apps/api/.local-db/
+apps/api/storage/

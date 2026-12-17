@@ -4,9 +4,17 @@
   "version": "1.0.0",
   "description": "STERZO AUTOMOBILI Digital Ownership Ecosystem (API, Admin Web, Partner Web, Flutter Mobile)",
   "scripts": {
+    "setup": "npm install && npm --prefix apps/api install && npm --prefix apps/admin install && npm --prefix apps/partner install",
+    "db:local": "node scripts/local-db.mjs",
+    "db:push": "npm --prefix apps/api run db:push",
+    "db:seed": "npm --prefix apps/api run db:seed",
     "api:dev": "npm --prefix apps/api run dev",
     "api:test": "npm --prefix apps/api test",
     "admin:dev": "npm --prefix apps/admin run dev",
-    "partner:dev": "npm --prefix apps/partner run dev"
+    "partner:dev": "npm --prefix apps/partner run dev",
+    "sync:ui": "node scripts/sync-ui.mjs"
+  },
+  "devDependencies": {
+    "embedded-postgres": "16.16.0-beta.19"
   }
 }

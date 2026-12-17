@@ -1,11 +1,11 @@
 {
-    "name": "sterzo_mobile",
-    "short_name": "sterzo_mobile",
+    "name": "Sterzo",
+    "short_name": "Sterzo",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#03070A",
+    "theme_color": "#03070A",
+    "description": "Sterzo Automobili digital ownership",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

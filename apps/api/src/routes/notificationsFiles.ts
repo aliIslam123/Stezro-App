@@ -1,18 +1,37 @@
-import path from "node:path";
 import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
-import { authenticate, signFileAccessToken, verifyFileAccessToken } from "../lib/auth.js";
+import { assertLiveSession, authenticate, verifyFileAccessToken, type JwtUserPayload } from "../lib/auth.js";
+import { fileUrl, uploadFolder } from "../lib/files.js";
 import { realtimeHub } from "../lib/realtime.js";
 import { getObject, putObject } from "../lib/storage.js";
 
-const ALLOWED_MIME = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "application/pdf",
-  "video/mp4",
-]);
+const EXTENSION: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "application/pdf": ".pdf",
+  "video/mp4": ".mp4",
+};
+
+/** Checks the first bytes, because the declared type is only what the client says. */
+function matchesType(data: Buffer, mime: string): boolean {
+  const head = data.subarray(0, 12).toString("latin1");
+  switch (mime) {
+    case "image/jpeg":
+      return data[0] === 0xff && data[1] === 0xd8;
+    case "image/png":
+      return head.startsWith("\x89PNG");
+    case "image/webp":
+      return head.startsWith("RIFF") && head.slice(8, 12) === "WEBP";
+    case "application/pdf":
+      return head.startsWith("%PDF");
+    case "video/mp4":
+      return head.slice(4, 8) === "ftyp";
+    default:
+      return false;
+  }
+}
 
 export async function notificationsFilesRoutes(app: FastifyInstance) {
   // 1. Notifications
@@ -54,29 +73,30 @@ export async function notificationsFilesRoutes(app: FastifyInstance) {
     if (!file) {
       return reply.code(400).send({ error: "NO_FILE", message: "No file uploaded" });
     }
-    if (!ALLOWED_MIME.has(file.mimetype)) {
+    if (!EXTENSION[file.mimetype]) {
       return reply.code(400).send({ error: "INVALID_MIME_TYPE", message: `Unsupported file type: ${file.mimetype}` });
     }
 
     const buffer = await file.toBuffer();
+    if (!matchesType(buffer, file.mimetype)) {
+      return reply.code(400).send({ error: "INVALID_FILE", message: "This file is damaged or not the type it claims to be", messageAr: "الملف تالف أو نوعه غير صحيح" });
+    }
     const maxBytes = 15 * 1024 * 1024;
     if (buffer.length > maxBytes) {
       return reply.code(400).send({ error: "FILE_TOO_LARGE", message: "Maximum file size is 15MB" });
     }
 
     const fileHash = crypto.createHash("sha256").update(buffer).digest("hex");
-    const ext = path.extname(file.filename || "").replace(/[^a-zA-Z0-9.]/g, "") || ".bin";
-    const safeName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${ext}`;
-    const relativePath = `private/${safeName}`;
+    const safeName = `${Date.now()}-${crypto.randomBytes(8).toString("hex")}${EXTENSION[file.mimetype]}`;
+    const relativePath = `${uploadFolder(request.user.userId)}/${safeName}`;
     await putObject(relativePath, buffer, file.mimetype);
-    const signedToken = signFileAccessToken(relativePath, 3600);
 
     return reply.code(201).send({
       filePath: relativePath,
       fileHash,
       mimeType: file.mimetype,
       sizeBytes: buffer.length,
-      signedUrl: `/api/v1/files/signed/${signedToken}`,
+      signedUrl: fileUrl(relativePath),
     });
   });
 
@@ -98,10 +118,22 @@ export async function notificationsFilesRoutes(app: FastifyInstance) {
       return reply.code(404).send({ error: "FILE_NOT_FOUND" });
     }
 
-    return reply
+    reply
       .header("Content-Type", object.contentType)
-      .header("Cache-Control", "private, max-age=300")
-      .send(object.data);
+      .header("X-Content-Type-Options", "nosniff")
+      .header("Accept-Ranges", "bytes")
+      .header("Cache-Control", "private, max-age=3600");
+
+    // Phones refuse to play or seek a film without byte ranges.
+    const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range ?? "");
+    if (range) {
+      const size = object.data.length;
+      const start = Number(range[1]);
+      const end = range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+      if (start > end) return reply.code(416).header("Content-Range", `bytes */${size}`).send();
+      return reply.code(206).header("Content-Range", `bytes ${start}-${end}/${size}`).send(object.data.subarray(start, end + 1));
+    }
+    return reply.send(object.data);
   });
 
   // 4. Real-Time SSE Stream (supports ?token= for EventSource clients)
@@ -110,11 +142,12 @@ export async function notificationsFilesRoutes(app: FastifyInstance) {
     let user;
     try {
       if (token) {
-        user = app.jwt.verify<{ userId: string; accountType: "CUSTOMER" | "PARTNER" | "ADMIN"; partnerId?: string }>(token);
+        user = app.jwt.verify<JwtUserPayload>(token);
       } else {
         await request.jwtVerify();
         user = request.user;
       }
+      await assertLiveSession(user);
     } catch {
       return reply.code(401).send({ error: "UNAUTHORIZED" });
     }
