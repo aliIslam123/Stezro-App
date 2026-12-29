@@ -4,7 +4,7 @@ import { prisma } from "../lib/prisma.js";
 import { assertLiveSession, authenticate, requireRole, verifyFileAccessToken, type JwtUserPayload } from "../lib/auth.js";
 import { fileUrl, uploadFolder } from "../lib/files.js";
 import { DAY } from "../lib/ownership.js";
-import { isQuiet } from "../lib/schedule.js";
+import { isQuiet, lastRun, tick } from "../lib/schedule.js";
 import { getSettings } from "../lib/settings.js";
 import { realtimeHub } from "../lib/realtime.js";
 import { getObject, putObject } from "../lib/storage.js";
@@ -40,6 +40,9 @@ export async function notificationsFilesRoutes(app: FastifyInstance) {
   // 1. Notifications
   app.get("/notifications", { preHandler: [authenticate] }, async (request) => {
     const userId = request.user.userId;
+    // The database's clock normally does this. If it ever stops, opening the app catches up.
+    const last = await lastRun();
+    if (!last || Date.now() - Date.parse(last.at) > 10 * 60_000) await tick().catch((e) => request.log.error(e, "schedule catch-up failed"));
     const [actions, items, unreadCount] = await Promise.all([
       prisma.notification.findMany({
         where: { userId, isAction: true, resolvedAt: null },
