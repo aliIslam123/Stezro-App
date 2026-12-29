@@ -63,7 +63,7 @@ const unauthorized = () => fail(401, "UNAUTHORIZED", "Please sign in again", "م
 export async function assertLiveSession(payload: JwtUserPayload) {
   const user = await prisma.user.findUnique({
     where: { id: payload.userId },
-    select: { status: true, tokenVersion: true, mustChangePassword: true },
+    select: { status: true, tokenVersion: true, mustChangePassword: true, staffRole: true },
   });
   if (!user || user.status !== "ACTIVE" || user.tokenVersion !== (payload.v ?? 0)) unauthorized();
   return user!;
@@ -79,6 +79,23 @@ async function verify(request: FastifyRequest, allowTemporaryPassword: boolean) 
   if (user.mustChangePassword && !allowTemporaryPassword) {
     fail(403, "PASSWORD_CHANGE_REQUIRED", "Set your own password to continue", "اختر كلمة مرور خاصة بك للمتابعة");
   }
+  if (request.user.accountType === "ADMIN" && !staffMay(user.staffRole, request.method, request.url)) {
+    fail(403, "STAFF_ROLE", "Your role does not include this page", "دورك لا يشمل هذه الصفحة");
+  }
+}
+
+const ANY_STAFF = /^\/(auth|notifications|files|realtime)\b/;
+const CONTENT = /^\/admin\/(overview|articles|media|vehicles\/[^/]+\/media)\b/;
+const OWNER_ONLY = /^\/(loyalty|rewards|redemptions|admin\/(staff|settings|reconciliation|audit-logs))\b/;
+
+/** FULL runs everything. OPERATIONS runs the daily work. CONTENT writes articles and manages photos. */
+export function staffMay(role: string, method: string, url: string): boolean {
+  if (role === "FULL") return true;
+  const path = url.replace(/^\/api\/v1/, "").split("?")[0];
+  if (ANY_STAFF.test(path)) return true;
+  if (role === "CONTENT") return CONTENT.test(path) || (method === "GET" && /^\/admin\/vehicles\b/.test(path));
+  if (OWNER_ONLY.test(path)) return false;
+  return !(path.startsWith("/admin/partners") && method !== "GET");
 }
 
 /** For the few account routes a temporary password may still reach. */

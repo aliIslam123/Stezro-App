@@ -31,6 +31,11 @@ class _EventsPageState extends ConsumerState<EventsPage> {
       icon: 'navigation--pulse',
       tab: 2,
       onRefresh: () => ref.refresh(dataProvider(path).future),
+      action: IconButton(
+        tooltip: context.t('Add reminder', 'أضف تذكيرًا'),
+        icon: Icon(LucideIcons.plus, color: context.c.pulseText),
+        onPressed: vehicle == null ? null : () => context.push('/pulse/reminder/new'),
+      ),
       children: [
         FilterStrip(
           pulse: true,
@@ -49,7 +54,10 @@ class _EventsPageState extends ConsumerState<EventsPage> {
     bool match(Map e) => _filter == 'ALL' || e['category'] == _filter;
     final open = (d['open'] as List).cast<Map>().where(match).toList();
     final due = open.where((e) => e['needsAction'] == true).toList();
-    final ahead = open.where((e) => e['needsAction'] != true).toList();
+    // A date puts an event on the calendar; an event known only by distance is listed without one.
+    final ahead = open.where((e) => e['needsAction'] != true && e['dueDate'] == null).toList();
+    final shown = due.map((e) => e['id']).toSet();
+    final calendar = (d['calendar'] as List? ?? const []).cast<Map>().where((i) => match(i) && !shown.contains(i['id'])).toList();
     final recent = (d['recent'] as List).cast<Map>().where(match).toList();
     List<Widget> section(String title, List<Map> events) => [
           if (events.isNotEmpty) SectionTitle(title),
@@ -63,7 +71,11 @@ class _EventsPageState extends ConsumerState<EventsPage> {
         ];
     return [
       ...section(context.t('Needs attention', 'يحتاج انتباهك'), due),
-      ...section(context.t('Upcoming', 'قادم'), ahead),
+      if (calendar.isNotEmpty) SectionTitle(context.t('Coming up', 'القادم')),
+      for (final i in calendar) _CalendarRow(item: i),
+      ...section(calendar.isEmpty ? context.t('Upcoming', 'قادم') : context.t('By mileage', 'حسب العداد'), ahead),
+      if (_filter == 'ALL' || _filter == 'OWNERSHIP')
+        RowItem(icon: LucideIcons.bellPlus, iconColor: context.c.pulse, title: context.t('Add your own reminder', 'أضف تذكيرك الخاص'), divider: false, onTap: () => context.push('/pulse/reminder/new')),
       if (recent.isNotEmpty) SectionTitle(context.t('Recent events', 'أحداث سابقة')),
       for (final e in recent)
         RowItem(
@@ -94,6 +106,60 @@ class _EventsPageState extends ConsumerState<EventsPage> {
   }
 }
 
+/// One dated line: the day on the side, what it is, and whether it is an appointment or the owner's own note.
+class _CalendarRow extends StatelessWidget {
+  final Map item;
+  const _CalendarRow({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final at = parseDate(item['at'])!;
+    final (route, tag) = switch (item['kind']) {
+      'BOOKING' => ('/bookings/${item['id']}', context.t('Appointment', 'موعد مؤكد')),
+      'PERSONAL' => ('/pulse/reminder/${item['id']}', context.t('Your reminder', 'تذكيرك')),
+      _ => ('/pulse/event/${item['id']}', null),
+    };
+    final time = item['hasTime'] == true ? ltr('${'${at.hour}'.padLeft(2, '0')}:${'${at.minute}'.padLeft(2, '0')}') : null;
+    return InkWell(
+      onTap: () => context.push(route),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.border, width: .6))),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 46,
+              child: Column(
+                children: [
+                  Text('${at.day}', style: TextStyle(fontSize: 22, height: 1.1, fontWeight: FontWeight.w500, color: c.pulseText)),
+                  Text(context.month(at), style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.pick(item['title'], item['titleAr']), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35)),
+                  const Gap(2),
+                  Text(
+                    [if (time != null) time, if (tag != null) tag else context.eventCategory('${item['category']}'), if (item['by'] != null) isolate(context.pick(item['by'], item['byAr']))].join(' · '),
+                    style: TextStyle(fontSize: 13, color: c.textSecondary, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Chevron(color: c.pulse),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class EventPage extends ConsumerWidget {
   final String id;
   const EventPage({super.key, required this.id});
@@ -113,12 +179,12 @@ class EventPage extends ConsumerWidget {
   List<Widget> _content(BuildContext context, WidgetRef ref, Json e) {
     final c = context.c;
     final vehicle = e['vehicle'] as Map;
-    final done = e['status'] == 'COMPLETED' || e['status'] == 'DISMISSED';
+    final done = const ['COMPLETED', 'DISMISSED', 'WITHDRAWN'].contains(e['status']);
     final km = e['kmRemaining'] as num?;
     final days = e['daysRemaining'] as int?;
     final overdue = (km != null && km <= 0) || (days != null && days < 0);
     final (chip, tone) = done
-        ? (context.t('Completed', 'اكتمل'), Tone.good)
+        ? (e['status'] == 'COMPLETED' ? (context.t('Completed', 'اكتمل'), Tone.good) : (context.t('No longer active', 'لم يعد مطلوبًا'), Tone.calm))
         : overdue
             ? (context.t('Due', 'مستحق'), Tone.bad)
             : e['needsAction'] == true
@@ -128,7 +194,7 @@ class EventPage extends ConsumerWidget {
     // The nearer condition leads. A passed date is never hidden behind a comfortable distance.
     final showKm = km != null && !(days != null && days < 0 && km > 0);
     final (big, small) = done
-        ? (context.date(e['completedAt'] ?? e['updatedAt']), context.t('Completed on', 'تاريخ الإكمال'))
+        ? (e['status'] == 'COMPLETED' ? (context.date(e['completedAt'] ?? e['updatedAt']), context.t('Completed on', 'تاريخ الإكمال')) : ('', ''))
         : showKm
             ? (context.km(km.abs()), km <= 0 ? context.t('Past the scheduled service', 'بعد موعد الصيانة المحدد') : context.t('Until scheduled service', 'حتى موعد الصيانة'))
             : e['dueDate'] != null
@@ -141,7 +207,7 @@ class EventPage extends ConsumerWidget {
     final service = e['serviceCategory'] as String?;
     final last = e['lastRecord'] as Map?;
     final coverageId = e['coverageId'] as String?;
-    final description = context.pick(e['description'], e['descriptionAr']);
+    final description = context.pick(e['description'] ?? e['reason'], e['descriptionAr'] ?? e['reasonAr']);
 
     return [
       Row(
@@ -186,9 +252,11 @@ class EventPage extends ConsumerWidget {
       const Gap(18),
       if (coverageId != null)
         ActionButton(context.t('View coverage', 'عرض التغطية'), look: ButtonLook.pulse, onPressed: () async => context.push('/pulse/coverage/$coverageId'))
+      else if (!done && e['systemType'] == 'HISTORY')
+        ActionButton(context.t('Add the record', 'أضف السجل'), look: ButtonLook.pulse, onPressed: () async => context.push('/logbook/record/new'))
       else if (!done && service != null)
         ActionButton(context.t('Request service', 'اطلب الخدمة'), look: ButtonLook.pulse, onPressed: () async => context.push('/access/services/$service?event=$id')),
-      if (!done && (target != null || e['category'] == 'OWNERSHIP')) ...[
+      if (!done && (target != null || (e['category'] == 'OWNERSHIP' && e['systemType'] != 'HISTORY'))) ...[
         const Gap(24),
         MileageField(vehicleId: vehicle['id'] as String, pulse: true),
       ],

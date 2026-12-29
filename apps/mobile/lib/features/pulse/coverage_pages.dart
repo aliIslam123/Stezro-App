@@ -9,7 +9,7 @@ import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../attachments.dart';
-import '../logbook/chapter_pages.dart';
+import '../file_page.dart';
 import '../media.dart';
 
 String coveragePath(Map vehicle) => '/vehicles/${vehicle['id']}/coverage';
@@ -88,7 +88,6 @@ class _WalletState extends State<_Wallet> {
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
-    final rest = [for (final (i, item) in items.indexed) if (i != _index) item];
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -121,7 +120,7 @@ class _WalletState extends State<_Wallet> {
           ),
         ),
         if (items.length > 1) ...[const Gap(14), Center(child: Dots(count: items.length, index: _index))],
-        if (rest.isNotEmpty) ...[
+        if (items.length > 1) ...[
           SectionTitle(context.t('All coverage', 'كل التغطية')),
           LayoutBuilder(
             builder: (context, box) {
@@ -130,7 +129,7 @@ class _WalletState extends State<_Wallet> {
               return Wrap(
                 spacing: 10,
                 runSpacing: 10,
-                children: [for (final item in rest) SizedBox(width: width, child: _Small(item: item))],
+                children: [for (final item in items) SizedBox(width: width, child: _Small(item: item))],
               );
             },
           ),

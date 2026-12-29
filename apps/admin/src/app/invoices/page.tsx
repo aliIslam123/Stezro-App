@@ -8,7 +8,7 @@ const WAITING = ["UPLOADED", "PENDING_REVIEW", "UNDER_REVIEW"];
 const VERIFIED = ["VERIFIED", "APPROVED"];
 
 export default function InvoicesPage() {
-  const { t, date, egp, num, toast } = useUi();
+  const { t, date, egp, toast } = useUi();
   const { state, category } = useStates();
   const [tab, setTab] = useParam("tab");
   const [id, setId] = useParam("id");
@@ -27,7 +27,7 @@ export default function InvoicesPage() {
     });
 
   return (
-    <Page title={t("Invoices", "الفواتير")} text={t("Check each invoice once. Points are credited only after you verify it.", "راجع كل فاتورة مرة واحدة. تُضاف النقاط بعد اعتمادك فقط.")}>
+    <Page title={t("Invoices", "الفواتير")} text={t("Check each invoice once. A verified invoice becomes part of the car's history.", "راجع كل فاتورة مرة واحدة. الفاتورة المعتمدة تصبح جزءًا من تاريخ السيارة.")}>
       <Load from={invoices}>
         {({ items }) => {
           const groups: Record<string, any[]> = {
@@ -61,7 +61,6 @@ export default function InvoicesPage() {
                           [t("Invoice date", "تاريخ الفاتورة"), date(i.invoiceDate)],
                           [t("Section", "القسم"), i.serviceCategory && category(i.serviceCategory)],
                           [t("Sterzo partner", "شريك ستيرزو"), i.partner?.businessName ?? t("No, outside Sterzo", "لا، من خارج ستيرزو")],
-                          [VERIFIED.includes(i.verificationStatus) ? t("Points credited", "النقاط المضافة") : t("Points if verified", "النقاط عند الاعتماد"), num(i.points)],
                         ]}
                       />
                       {i.fileUrl ? <FileLink url={i.fileUrl}>{t("Open invoice", "فتح الفاتورة")}</FileLink> : <Note>{t("No file is attached. Call the partner before you verify it.", "لا يوجد ملف مرفق. اتصل بالشريك قبل الاعتماد.")}</Note>}
@@ -74,8 +73,8 @@ export default function InvoicesPage() {
                         <Actions>
                           <Button
                             onClick={async () => {
-                              const res = await send(`/invoices/${i.id}/review`, "POST", { decision: "VERIFIED" });
-                              toast(res.points > 0 ? t(`Verified. ${num(res.points)} points credited.`, `تم الاعتماد وإضافة ${num(res.points)} نقطة.`) : t("Invoice verified.", "تم اعتماد الفاتورة."));
+                              await send(`/invoices/${i.id}/review`, "POST", { decision: "VERIFIED" });
+                              toast(t("Invoice verified.", "تم اعتماد الفاتورة."));
                               setId(null);
                             }}
                           >
@@ -84,7 +83,7 @@ export default function InvoicesPage() {
                           <Button look="line" onClick={() => decline(i, "NEEDS_INFO", t("Ask for details", "طلب بيانات"), t("The owner can add what is missing.", "يمكن للمالك إضافة الناقص."))}>
                             {t("Ask for details", "طلب بيانات")}
                           </Button>
-                          <Button look="bad" onClick={() => decline(i, "REJECTED", t("Do not accept", "رفض الفاتورة"), t("No points are credited.", "لن تُضاف نقاط."))}>
+                          <Button look="bad" onClick={() => decline(i, "REJECTED", t("Do not accept", "رفض الفاتورة"), t("The owner sees your reason.", "سيرى المالك السبب."))}>
                             {t("Do not accept", "رفض الفاتورة")}
                           </Button>
                         </Actions>
@@ -104,7 +103,6 @@ export default function InvoicesPage() {
                     { head: t("Provider", "الجهة"), cell: (x) => x.providerName },
                     { head: t("Customer", "العميل"), cell: (x) => x.customer.name },
                     { head: t("Amount", "المبلغ"), cell: (x) => egp(x.amountEgp) },
-                    { head: t("Points", "النقاط"), cell: (x) => num(x.points) },
                     { head: t("Date", "التاريخ"), cell: (x) => date(x.invoiceDate) },
                     { head: t("Status", "الحالة"), cell: (x) => <Chip tone={state("invoice", x.verificationStatus).tone}>{state("invoice", x.verificationStatus).label}</Chip> },
                   ]}

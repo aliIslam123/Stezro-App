@@ -28,10 +28,11 @@ const arabic = localFont({
 export const metadata: Metadata = { title: APP.title, robots: { index: false } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
-/** Sets theme and language before the first paint. */
+/** Sets theme and language before the first paint, and keeps the page covered until the opening signature starts. */
 const early = `try{var d=document.documentElement,l=localStorage.getItem("sterzo_lang");
 if(localStorage.getItem("sterzo_theme")==="light")d.classList.remove("dark");
-if(l==="ar"){d.lang="ar";d.dir="rtl"}}catch(e){}`;
+if(l==="ar"){d.lang="ar";d.dir="rtl"}
+if(!sessionStorage.getItem("sterzo_splash")&&!/\\/job/.test(location.pathname)&&!matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("opening")}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

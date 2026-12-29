@@ -31,7 +31,7 @@ export default function VehiclesPage() {
 
   return (
     <Page
-      title={t("Vehicles & Collection", "السيارات والمعروض")}
+      title={t("Vehicles", "السيارات والمعروض")}
       text={t("Every documented vehicle, its owner and its place in the Collection.", "كل سيارة موثقة ومالكها ومكانها في المعروض.")}
       action={<Button onClick={add}>{t("Add vehicle", "إضافة سيارة")}</Button>}
     >

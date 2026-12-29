@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/api.dart';
+import '../../core/brand.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
 import '../../core/links.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
+import '../file_page.dart';
+import '../job_care.dart';
 import '../mileage_field.dart';
 import 'access_pages.dart';
 
@@ -82,16 +85,18 @@ class BookingPage extends ConsumerWidget {
     final service = b['service'] as Map;
     final partner = b['partner'] as Map;
     final branch = b['branch'] as Map;
-    final quotation = b['quotation'] as Map?;
+    final quotes = (b['workQuotes'] as List? ?? const []).cast<Map>().where((q) => q['status'] != 'SUPERSEDED').toList();
+    final startsAt = parseDate(b['startsAt']);
+    final minutes = b['expectedMinutes'] as int?;
+    final delay = b['delayMinutes'] as int?;
+    final preparation = '${b['preparation'] ?? ''}';
     final proposed = status == 'PROPOSED';
     final (label, tone) = context.bookingStatus(status);
 
     final day = (proposed ? b['suggestedDate'] : b['preferredDate']) as String? ?? '';
     final time = (proposed ? b['suggestedTime'] : b['preferredTime']) as String? ?? '';
     final end = (proposed ? b['suggestedEndTime'] : b['endTime']) as String? ?? '';
-    final when = day.isEmpty
-        ? context.t('Time to be agreed', 'يُحدد الموعد لاحقًا')
-        : [context.date(day), if (time.isNotEmpty) ltr(end.isEmpty ? time : '$time – $end')].join(' · ');
+    final when = day.isEmpty ? context.t('Time to be agreed', 'يُحدد الموعد لاحقًا') : [context.date(day), if (time.isNotEmpty) ltr(end.isEmpty ? time : '$time – $end')].join(' · ');
     final price = (b['finalAmountEgp'] ?? (proposed ? b['proposedPriceEgp'] : b['priceEgp'])) as num?;
 
     Widget fact(IconData icon, String text, {String? value, VoidCallback? onTap, bool last = false}) => RowItem(
@@ -113,12 +118,21 @@ class BookingPage extends ConsumerWidget {
         children: [StatusChip(label, tone: tone), Text(ltr('${b['reference']}'), style: TextStyle(fontSize: 13, color: context.c.textMuted))],
       ),
       const Gap(18),
+      if (delay != null && delay > 0 && const ['CONFIRMED', 'CHECKED_IN', 'IN_PROGRESS'].contains(status)) ...[
+        NoteStrip('${context.t('Running about $delay minutes late.', 'فيه تأخير حوالي $delay دقيقة.')}${'${b['delayNote'] ?? ''}'.isEmpty ? '' : ' ${b['delayNote']}'}'),
+        const Gap(14),
+      ],
+      // An open question comes before everything else on the page.
+      for (final q in quotes.where((q) => q['status'] == 'PENDING')) _extraWork(context, ref, q),
       SterzoCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
         child: Column(
           children: [
             fact(LucideIcons.store, partnerName(context, partner), onTap: () => context.push('/access/partner/${partner['id']}')),
             fact(LucideIcons.calendar, when),
+            if (minutes != null)
+              fact(LucideIcons.clock,
+                  '${context.t('Takes about', 'يستغرق حوالي')} ${minutes < 60 ? context.t('$minutes minutes', '$minutes دقيقة') : context.t('${(minutes / 60).toStringAsFixed(minutes % 60 == 0 ? 0 : 1)} hours', '${(minutes / 60).toStringAsFixed(minutes % 60 == 0 ? 0 : 1)} ساعة')}'),
             fact(LucideIcons.mapPin, '${context.pick(branch['name'], branch['nameAr'])} · ${branch['city']}'),
             fact(
               LucideIcons.tag,
@@ -137,7 +151,6 @@ class BookingPage extends ConsumerWidget {
       if (proposed && '${b['proposalNote'] ?? ''}'.isNotEmpty) ...[const Gap(14), Muted('${context.t('From the partner', 'من الشريك')}: ${b['proposalNote']}')],
       if ('${b['rejectionReason'] ?? ''}'.isNotEmpty) ...[const Gap(14), NoteStrip('${context.t('Reason', 'السبب')}: ${b['rejectionReason']}')],
       const Gap(18),
-      if (quotation != null && quotation['status'] == 'PROVIDED') ..._priceChange(context, ref, quotation, b['priceEgp'] as num?),
       if (proposed) ...[
         SterzoCard(
           child: Column(
@@ -153,19 +166,33 @@ class BookingPage extends ConsumerWidget {
           context.t('Accept appointment', 'قبول الموعد'),
           onPressed: () async {
             await _send(ref, (api) => api.post('/bookings/$id/proposal/accept'));
-            if (context.mounted) toast(context, context.t('Your appointment is confirmed.', 'تم تأكيد موعدك.'));
+            if (context.mounted) await celebrate(context, context.t('Your appointment is confirmed', 'تم تأكيد موعدك'), when);
           },
         ),
         const Gap(10),
         ActionButton(context.t('Request another time', 'اطلب موعدًا آخر'), look: ButtonLook.outline, onPressed: () async => _reschedule(context, b)),
       ],
-      if (status == 'CONFIRMED' && branch['latitude'] != null) ...[
-        ActionButton(
-          context.t('View location', 'عرض الموقع'),
-          icon: LucideIcons.mapPin,
-          onPressed: () => openMap(context, branch['latitude'] as num, branch['longitude'] as num),
-        ),
-        const Gap(10),
+      if (const ['CONFIRMED', 'PROPOSED'].contains(status) && preparation.isNotEmpty) ...[NoteStrip('${context.t('Before you go', 'قبل ما تروح')}: $preparation'), const Gap(16)],
+      if (status == 'CONFIRMED') ...[
+        if (branch['latitude'] != null) ...[
+          ActionButton(context.t('Directions', 'الاتجاهات'), icon: LucideIcons.navigation, onPressed: () => openDirections(context, branch['latitude'] as num, branch['longitude'] as num)),
+          const Gap(10),
+        ],
+        if (startsAt != null) ...[
+          ActionButton(
+            context.t('Add to my calendar', 'أضف إلى تقويمي'),
+            look: ButtonLook.outline,
+            icon: LucideIcons.calendarPlus,
+            onPressed: () => addToCalendar(
+              context,
+              title: '${context.pick(service['name'], service['nameAr'])} · ${partner['businessName']}',
+              from: startsAt,
+              to: startsAt.add(Duration(minutes: minutes ?? 60)),
+              place: '${context.pick(branch['name'], branch['nameAr'])}, ${branch['city']}',
+            ),
+          ),
+          const Gap(10),
+        ],
       ],
       if (status == 'PENDING_PARTNER_CONFIRMATION' || status == 'RESCHEDULE_REQUESTED') ...[
         NoteStrip(context.t('The partner will propose a time. Nothing is confirmed yet, and you will get a notification.', 'سيقترح الشريك موعدًا. لا يوجد تأكيد حتى الآن، وسيصلك إشعار.')),
@@ -188,9 +215,16 @@ class BookingPage extends ConsumerWidget {
         ActionButton(context.t('Call the partner', 'اتصل بالشريك'), look: ButtonLook.outline, icon: LucideIcons.phone, onPressed: () => callNumber(context, '${partner['phone']}')),
       ],
       if (status == 'COMPLETED') ...[
-        if ('${b['completionSummary'] ?? ''}'.isNotEmpty) ...[SectionTitle(context.t('Work completed', 'ما تم عمله')), Text('${b['completionSummary']}', style: const TextStyle(height: 1.6)), const Gap(16)],
+        if ('${b['completionSummary'] ?? ''}'.isNotEmpty) ...[
+          SectionTitle(context.t('Work completed', 'ما تم عمله')),
+          Text('${b['completionSummary']}', style: const TextStyle(height: 1.6)),
+          const Gap(16)
+        ],
         if (service['createsRecord'] == true) RowItem(icon: 'navigation--logbook', title: context.t('Added to your Logbook', 'أُضيف إلى سجل سيارتك'), onTap: () => context.push('/logbook/chapter/08')),
       ],
+      if (status == 'NO_SHOW') ActionButton(context.t('Book again', 'احجز مرة أخرى'), onPressed: () async => context.push('/access/partner/${partner['id']}')),
+      for (final q in quotes.where((q) => q['status'] != 'PENDING')) Padding(padding: const EdgeInsets.only(top: 14), child: _extraWork(context, ref, q)),
+      JobCare(jobKey: 'booking:$id', completed: status == 'COMPLETED'),
     ];
   }
 
@@ -212,26 +246,69 @@ class BookingPage extends ConsumerWidget {
 
   void _reschedule(BuildContext context, Json b) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _ReschedulePage(booking: b)));
 
-  List<Widget> _priceChange(BuildContext context, WidgetRef ref, Map q, num? current) => [
-        SterzoCard(
-          border: context.c.warning,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  /// Extra work found during the job. It never starts, and the price never changes, before a clear answer.
+  Widget _extraWork(BuildContext context, WidgetRef ref, Map q) {
+    final c = context.c;
+    final pending = q['status'] == 'PENDING';
+    final base = q['originalEgp'] as num?, extra = q['additionalEgp'] as num;
+    final (label, tone) = switch (q['status']) {
+      'PENDING' => (context.t('Needs your answer', 'في انتظار ردك'), Tone.wait),
+      'APPROVED' => (context.t('Approved', 'وافقت عليه'), Tone.good),
+      'DECLINED' => (context.t('Declined', 'رفضته'), Tone.calm),
+      'EXPIRED' => (context.t('Expired', 'انتهت مدته'), Tone.calm),
+      _ => (context.t('Withdrawn', 'سحبه الشريك'), Tone.calm),
+    };
+    Widget line(String name, String value, {bool strong = false}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
             children: [
-              Text(context.t('The partner asks to change the price', 'الشريك يطلب تغيير السعر'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              const Gap(8),
-              Text('${current == null ? '' : '${context.egp(current)}  ←  '}${context.egp(q['amountEgp'] as num)}'.replaceAll('←', context.isAr ? '←' : '→'), style: TextStyle(fontSize: 18, color: context.c.accent, fontWeight: FontWeight.w600)),
-              const Gap(8),
-              Muted('${q['description'] ?? ''}'),
-              const Gap(14),
-              ActionButton(context.t('Approve the new price', 'الموافقة على السعر الجديد'), onPressed: () => _send(ref, (api) => api.patch('/bookings/$id/quotation/respond', {'decision': 'CUSTOMER_APPROVED'}))),
-              const Gap(8),
-              ActionButton(context.t('Decline', 'رفض'), look: ButtonLook.outline, onPressed: () => _send(ref, (api) => api.patch('/bookings/$id/quotation/respond', {'decision': 'CUSTOMER_REJECTED'}))),
+              Expanded(child: Text(name, style: TextStyle(fontSize: 14, color: strong ? c.text : c.textSecondary, fontWeight: strong ? FontWeight.w600 : null))),
+              Text(value, style: TextStyle(fontSize: strong ? 18 : 14.5, fontWeight: FontWeight.w600, color: strong ? c.accent : c.text)),
             ],
           ),
+        );
+    Future<void> answer(bool approve) => _send(ref, (api) => api.post('/bookings/$id/work-quotes/${q['id']}/respond', {'approve': approve}));
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: SterzoCard(
+        border: pending ? c.accent : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [Expanded(child: Text(context.t('Extra work', 'شغل إضافي'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))), StatusChip(label, tone: tone)]),
+            const Gap(8),
+            Text('${q['reason']}', style: TextStyle(fontSize: 14.5, height: 1.55, color: c.textSecondary)),
+            if (q['photoUrl'] != null) ...[
+              const Gap(12),
+              GestureDetector(
+                onTap: () => openFile(context, q['photoUrl'] as String?, title: context.t('Extra work', 'شغل إضافي')),
+                child: ClipRRect(borderRadius: BorderRadius.circular(10), child: AspectRatio(aspectRatio: 1.8, child: RemoteImage(q['photoUrl'] as String?))),
+              ),
+            ],
+            const Gap(8),
+            if (pending) ...[
+              if (base != null) line(context.t('Agreed price', 'السعر المتفق عليه'), context.egp(base)),
+              line(context.t('Extra work', 'الشغل الإضافي'), '+ ${context.egp(extra)}'),
+              Divider(color: c.border, height: 14),
+              line(context.t('New total', 'الإجمالي الجديد'), context.egp((q['totalEgp'] as num?) ?? (base ?? 0) + extra), strong: true),
+              const Gap(4),
+              Text('${context.t('Valid until', 'ساري حتى')} ${context.dateTime(q['expiresAt'])}', style: TextStyle(fontSize: 12.5, color: c.textMuted)),
+              const Gap(14),
+              ActionButton(context.t('Approve', 'موافق'), onPressed: () => answer(true)),
+              const Gap(8),
+              ActionButton(context.t('Decline', 'رفض'), look: ButtonLook.outline, onPressed: () => answer(false)),
+              const Gap(8),
+              Center(
+                  child: Text(context.t('If you decline, the agreed work continues.', 'لو رفضت، الشغل المتفق عليه هيكمل عادي.'),
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: c.textMuted))),
+            ] else
+              line(context.t('Extra cost', 'التكلفة الإضافية'), '+ ${context.egp(extra)}'),
+          ],
         ),
-        const Gap(16),
-      ];
+      ),
+    );
+  }
 }
 
 class _Info extends StatelessWidget {

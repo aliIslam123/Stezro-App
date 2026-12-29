@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -46,7 +47,14 @@ class _MediaStageState extends State<MediaStage> {
         onPageChanged: (i) => setState(() => _index = i),
         itemBuilder: (context, i) => GestureDetector(
           onTap: () => openViewer(context, photos, i),
-          child: RemoteImage(photos[i]['url'] as String?, fallback: 'garage--vehicle', label: '${vehicleName(widget.vehicle)}, ${context.pick(photos[i]['title'], photos[i]['titleAr'])}'),
+          // The whole vehicle is always in the frame. A photo of another shape rests on its own blur.
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24, tileMode: TileMode.clamp), child: Opacity(opacity: dark ? .5 : .7, child: RemoteImage(photos[i]['url'] as String?, fallback: 'garage--vehicle'))),
+              RemoteImage(photos[i]['url'] as String?, fit: BoxFit.contain, fallback: 'garage--vehicle', label: '${vehicleName(widget.vehicle)}, ${context.pick(photos[i]['title'], photos[i]['titleAr'])}'),
+            ],
+          ),
         ),
       );
       stage = dark

@@ -12,8 +12,9 @@ import '../features/logbook/chapter_pages.dart';
 import '../features/logbook/record_pages.dart';
 import '../features/media.dart';
 import '../features/notifications.dart';
-import '../features/privileges.dart';
+import '../features/job_care.dart';
 import '../features/profile.dart';
+import '../features/pulse/reminder_pages.dart';
 import '../features/pulse/coverage_pages.dart';
 import '../features/pulse/event_pages.dart';
 import 'state.dart';
@@ -105,6 +106,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       page('/pulse/events', (s) => EventsPage(category: q(s, 'category'))),
       page('/pulse/event/:id', (s) => EventPage(id: id(s))),
+      page('/pulse/reminder/new', (_) => const ReminderFormPage()),
+      page('/pulse/reminder/:id', (s) => ReminderPage(id: id(s))),
       page('/pulse/check-in', (_) => const CheckInPage()),
       page('/pulse/preservation', (_) => const PreservationPage()),
       page('/pulse/coverage', (_) => const WalletPage()),
@@ -138,8 +141,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       page('/profile/privacy/:doc', (s) => LegalPage(terms: s.pathParameters['doc'] == 'terms')),
       page('/profile/account', (_) => const ManageAccountPage()),
       page('/support', (_) => const SupportPage()),
-      page('/privileges', (_) => const PrivilegesPage()),
-      page('/privileges/invoice', (_) => const AddInvoicePage()),
+      page('/issues/new', (s) => ReportIssuePage(jobKey: q(s, 'job') ?? '')),
+      page('/issues/:id', (s) => IssuePage(id: id(s))),
     ],
   );
 });

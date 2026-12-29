@@ -557,7 +557,7 @@ export async function seedDemo() {
     data: [
       note("s1", sherif.userId, "BOOKING_UPDATED", "Appointment proposed", "تم اقتراح موعد", "Specialist Route at Zayed Motor Works.", "مسار المتخصص لدى زايد موتور وركس.", "/bookings/demo_b_spec", 2),
       note("s2", sherif.userId, "PRODUCT_REQUEST_UPDATED", "Quote received: EGP 1,450", "وصل عرض السعر: 1,450 جنيه", "PR-DKEY01 · Key Case", "PR-DKEY01 · جراب مفتاح", "/product-requests/demo_pr_key", 20),
-      note("s3", sherif.userId, "INVOICE_REVIEWED", "Invoice verified · +24 points", "تم اعتماد الفاتورة · +24 نقطة", "Bavarian Auto Care · INV-1078", "بافاريان أوتو كير · INV-1078", "/privileges", 800, true),
+      note("s3", sherif.userId, "INVOICE_REVIEWED", "Invoice verified", "تم اعتماد الفاتورة", "Bavarian Auto Care · INV-1078", "بافاريان أوتو كير · INV-1078", "/logbook", 800, true),
       note("p1", (await prisma.partner.findUniqueOrThrow({ where: { id: bavarian.id } })).userId, "BOOKING_UPDATED", "New service request", "طلب خدمة جديد", "BK-DMINI · Dealer-Safe Route · MINI Cooper S", "BK-DMINI · مسار الوكيل الآمن · MINI Cooper S", "/requests?id=demo_b_mini", 3),
     ],
     skipDuplicates: true,

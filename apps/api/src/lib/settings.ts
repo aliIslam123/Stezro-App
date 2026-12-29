@@ -1,9 +1,14 @@
 import { prisma } from "./prisma.js";
 
 export const DEFAULT_SETTINGS = {
-  /** Owner Privileges (points). Enforced on the server: off means no earning, no redeeming, hidden in the app. */
-  privilegesEnabled: true,
+  /** Owner Privileges (points). Not part of the launch: off means no earning, no redeeming, hidden everywhere. */
+  privilegesEnabled: false,
   firstChapterDays: 100,
+  /** Hours before a confirmed appointment when the owner is reminded. */
+  bookingReminderHours: [24, 2] as number[],
+  /** Ordinary phone alerts wait until the morning. The inbox always has them at once. */
+  quietFrom: "22:00",
+  quietTo: "08:00",
   supportPhone: "",
   supportWhatsapp: "",
   supportEmail: "",

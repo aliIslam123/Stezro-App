@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { authenticate, requireRole } from "../lib/auth.js";
-import { createNotification, notifyAdmins } from "../lib/audit.js";
+import { createNotification, notifyAdmins, resolveActions } from "../lib/audit.js";
 import { fail, forbidden, notFound } from "../lib/errors.js";
 import { assertOwnUpload, fileUrl } from "../lib/files.js";
 import { realtimeHub } from "../lib/realtime.js";
@@ -54,7 +54,8 @@ async function load(id: string, user: { accountType: string; customerId?: string
   return r;
 }
 
-async function announce(r: Full, to: "CUSTOMER" | "PARTNER", title: string, titleAr: string) {
+async function announce(r: Full, to: "CUSTOMER" | "PARTNER", title: string, titleAr: string, isAction = false) {
+  await resolveActions(r.id);
   const userId = to === "CUSTOMER" ? r.customer.user.id : r.partner?.userId;
   if (userId) {
     await createNotification({
@@ -66,6 +67,8 @@ async function announce(r: Full, to: "CUSTOMER" | "PARTNER", title: string, titl
       bodyAr: `${r.reference} · ${r.itemName}`,
       deepLink: to === "CUSTOMER" ? `/product-requests/${r.id}` : `/products?id=${r.id}`,
       referenceId: r.id,
+      vehicleId: r.vehicleId,
+      isAction,
     });
   }
   const payload = { productRequestId: r.id };
@@ -163,7 +166,7 @@ export async function productRoutes(app: FastifyInstance) {
       include,
     });
     if (created.partnerId) {
-      await announce(created, "PARTNER", "New product request", "طلب منتج جديد");
+      await announce(created, "PARTNER", "New product request", "طلب منتج جديد", true);
     } else {
       await notifyAdmins({
         type: "PART_REQUEST",
@@ -173,6 +176,7 @@ export async function productRoutes(app: FastifyInstance) {
         bodyAr: `${created.reference} · ${created.itemName}`,
         deepLink: "/access?tab=products",
         referenceId: created.id,
+        isAction: true,
       });
     }
     return reply.code(201).send(view(created, "CUSTOMER"));
@@ -212,7 +216,7 @@ export async function productRoutes(app: FastifyInstance) {
       fail(400, "INVALID_STATUS_TRANSITION", "This request can no longer be quoted", "لا يمكن تسعير هذا الطلب الآن");
     }
     const amount = body.quoteEgp.toLocaleString("en");
-    await announce(r, "CUSTOMER", `Quote received: EGP ${amount}`, `وصل عرض السعر: ${amount} جنيه`);
+    await announce(r, "CUSTOMER", `Quote received: EGP ${amount}`, `وصل عرض السعر: ${amount} جنيه`, true);
     return view(await load(id, request.user), "PARTNER");
   });
 

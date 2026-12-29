@@ -15,7 +15,7 @@ export async function partnerRoutes(app: FastifyInstance) {
   app.get("/partner/overview", partner, async (request) => {
     const partnerId = request.user.partnerId!;
     const today = cairoToday();
-    const [requests, todayCount, inProgress, roadside, products, completed] = await Promise.all([
+    const [requests, todayCount, inProgress, roadside, products, completed, issues, issuesTotal] = await Promise.all([
       prisma.booking.count({ where: { partnerId, status: { in: ["PENDING_PARTNER_CONFIRMATION", "RESCHEDULE_REQUESTED"] } } }),
       prisma.booking.count({ where: { partnerId, preferredDate: today, status: { in: ["CONFIRMED", "CHECKED_IN"] } } }),
       prisma.booking.count({ where: { partnerId, status: "IN_PROGRESS" } }),
@@ -25,6 +25,8 @@ export async function partnerRoutes(app: FastifyInstance) {
         where: { partnerId, status: "COMPLETED", completedAt: { gte: new Date(`${today.slice(0, 7)}-01T00:00:00Z`) } },
         select: { finalAmountEgp: true },
       }),
+      prisma.issueReport.count({ where: { partnerId, sharedWithPartner: true, status: { in: ["SUBMITTED", "IN_REVIEW"] } } }),
+      prisma.issueReport.count({ where: { partnerId, sharedWithPartner: true } }),
     ]);
     return {
       requests,
@@ -32,6 +34,8 @@ export async function partnerRoutes(app: FastifyInstance) {
       inProgress,
       roadside,
       products,
+      issues,
+      issuesTotal,
       monthCompleted: completed.length,
       monthAmountEgp: completed.reduce((sum, b) => sum + (b.finalAmountEgp ?? 0), 0),
     };
@@ -102,6 +106,8 @@ export async function partnerRoutes(app: FastifyInstance) {
     includedKm: z.number().min(0).max(1000).nullable().optional(),
     perKmEgp: z.number().min(0).max(10_000).nullable().optional(),
     instantBooking: z.boolean().default(false),
+    durationMinutes: z.number().int().min(5).max(43_200).nullable().optional(),
+    preparation: z.string().trim().max(300).nullable().optional(),
     compatibleMakes: z.string().trim().max(200).default(""),
     notes: z.string().trim().max(300).nullable().optional(),
     activeStatus: z.boolean().default(true),

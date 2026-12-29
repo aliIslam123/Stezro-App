@@ -13,8 +13,11 @@ class AccessTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(vehicleProvider) == null) return const NoVehicle();
+    final vehicle = ref.watch(vehicleProvider);
+    if (vehicle == null) return const NoVehicle();
     final c = context.c;
+    // The owner's own car seen from behind, when that photo was taken. Otherwise the empty bay.
+    final rear = (vehicle['photos'] as List? ?? const []).cast<Map>().where((p) => '${p['title']}'.toLowerCase().contains('rear')).firstOrNull;
     Widget category(String icon, String title, String text, Color surface, Color accent, String route) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: SterzoCard(
@@ -102,7 +105,7 @@ class AccessTab extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(gutter, 16, gutter, 0),
                     child: Headline(context.t('What does your\nvehicle', 'ماذا تحتاج\n'), context.t('need?', 'سيارتك؟')),
                   ),
-                  const Gap(150),
+                  if (rear != null) _RearPhoto(rear['url'] as String?) else const Gap(96),
                 ],
               ),
             ),
@@ -113,9 +116,11 @@ class AccessTab extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              category('access--service-bay', context.t('SERVICE BAY', 'مركز الخدمة'), context.t('Maintenance & repairs', 'الصيانة والإصلاح'), c.serviceSurface, c.serviceAccent, '/access/services/SERVICE_BAY'),
+              category('access--service-bay', context.t('SERVICE BAY', 'مركز الخدمة'), context.t('Maintenance & repairs', 'الصيانة والإصلاح'), c.serviceSurface, c.serviceAccent,
+                  '/access/services/SERVICE_BAY'),
               category('access--road-ready', context.t('ROAD READY', 'جاهز للطريق'), context.t('Care & preparation', 'العناية والتجهيز'), c.readySurface, c.readyAccent, '/access/services/ROAD_READY'),
-              category('access--roadside', context.t('ROADSIDE', 'المساعدة على الطريق'), context.t('Help when you need it', 'المساعدة وقت ما تحتاجها'), c.roadsideSurface, c.roadsideAccent, '/access/roadside'),
+              category('access--roadside', context.t('ROADSIDE', 'المساعدة على الطريق'), context.t('Help when you need it', 'المساعدة وقت ما تحتاجها'), c.roadsideSurface, c.roadsideAccent,
+                  '/access/roadside'),
               const Gap(4),
               RowItem(
                 icon: 'booking--calendar',
@@ -139,6 +144,30 @@ class AccessTab extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Melts into the dark bay. The light theme frames it instead, as a photograph.
+class _RearPhoto extends StatelessWidget {
+  final String? url;
+  const _RearPhoto(this.url);
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = AspectRatio(aspectRatio: 1.86, child: ExcludeSemantics(child: RemoteImage(url)));
+    if (!context.isDark) {
+      return Padding(padding: const EdgeInsets.fromLTRB(gutter, 18, gutter, 16), child: ClipRRect(borderRadius: BorderRadius.circular(radius), child: photo));
+    }
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) => const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+        stops: [0, .2, .8, 1],
+      ).createShader(r),
+      child: photo,
     );
   }
 }

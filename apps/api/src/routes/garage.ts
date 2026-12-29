@@ -1,14 +1,15 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import type { VehicleMedia } from "@prisma/client";
+import type { MaintenanceEvent, VehicleMedia } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireRole } from "../lib/auth.js";
-import { notifyAdmins } from "../lib/audit.js";
+import { notifyAdmins, resolveActions } from "../lib/audit.js";
 import { fail, notFound } from "../lib/errors.js";
 import { assertOwnUpload, fileUrl } from "../lib/files.js";
 import { getSettings } from "../lib/settings.js";
 import { reference } from "../lib/reference.js";
 import { realtimeHub } from "../lib/realtime.js";
+import { bookingStart } from "../lib/schedule.js";
 import {
   DAY,
   coverageState,
@@ -61,6 +62,32 @@ function mediaView(m: VehicleMedia) {
   };
 }
 
+/**
+ * What is ahead for one vehicle, in date order: Pulse dates, confirmed appointments and the owner's
+ * own reminders. An item known only by distance is not given a made-up date, so it is not here.
+ */
+async function calendarItems(customerId: string, vehicle: { id: string }, events: MaintenanceEvent[]) {
+  const [bookings, reminders] = await Promise.all([
+    prisma.booking.findMany({
+      where: { customerId, vehicleId: vehicle.id, status: "CONFIRMED" },
+      include: { service: true, partner: { select: { businessName: true, businessNameAr: true } } },
+    }),
+    prisma.personalReminder.findMany({ where: { customerId, vehicleId: vehicle.id, status: "ACTIVE" } }),
+  ]);
+  return [
+    ...events
+      .filter((e) => e.dueDate && ["UPCOMING", "ACTION_REQUIRED"].includes(e.status))
+      .map((e) => ({ kind: "PULSE", id: e.id, category: e.category, title: e.title, titleAr: e.titleAr, at: e.dueDate!, hasTime: false, by: null as string | null, byAr: null as string | null })),
+    ...bookings.flatMap((b) => {
+      const at = bookingStart(b);
+      return at
+        ? [{ kind: "BOOKING", id: b.id, category: "CARE", title: b.service.name, titleAr: b.service.nameAr, at, hasTime: true, by: b.partner.businessName as string | null, byAr: b.partner.businessNameAr }]
+        : [];
+    }),
+    ...reminders.map((r) => ({ kind: "PERSONAL", id: r.id, category: "OWNERSHIP", title: r.title, titleAr: r.title as string | null, at: r.dueAt, hasTime: true, by: null, byAr: null })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id));
+}
+
 export async function garageRoutes(app: FastifyInstance) {
   // ---------- Garage ----------
 
@@ -94,7 +121,6 @@ export async function garageRoutes(app: FastifyInstance) {
     return {
       ownerName: owner?.user.name ?? "",
       privilegesEnabled: settings.privilegesEnabled,
-      pointsBalance: settings.privilegesEnabled ? (owner?.pointsBalance ?? 0) : 0,
       vehicles: links.map((link) => {
         const v = byId.get(link.vehicleId)!;
         const events = openEventsByUrgency(v.maintenanceEvents, v.mileage);
@@ -254,11 +280,15 @@ export async function garageRoutes(app: FastifyInstance) {
     if (body.submitNow && body.mileage !== undefined && Date.now() - body.recordDate.getTime() < 2 * DAY) {
       await recordMileage(prisma, { vehicleId: id, value: body.mileage, source: "OWNER", userId });
     }
+    const service = await prisma.serviceCatalog.findFirst({ where: { OR: [{ name: body.recordType }, { nameAr: body.recordType }] } });
+    // The app's short names for the same work.
+    const serviceKey = service?.routeKey ?? (["Routine maintenance", "Oil service"].includes(body.recordType) ? "ROUTINE" : null);
     const record = await prisma.logbookRecord.create({
       data: {
         vehicleId: id,
         customerId: request.user.customerId!,
         recordType: body.recordType,
+        serviceKey,
         recordDate: body.recordDate,
         mileage: body.mileage ?? vehicle.mileage,
         providerName: body.providerName,
@@ -337,8 +367,9 @@ export async function garageRoutes(app: FastifyInstance) {
       where: { vehicleId: id, status: "CONFLICT" },
       orderBy: { recordedAt: "desc" },
     });
+    const calendar = await calendarItems(request.user.customerId!, vehicle, vehicle.maintenanceEvents);
     const open = openEventsByUrgency(vehicle.maintenanceEvents, vehicle.mileage).map((e) => describeEvent(e, vehicle.mileage));
-    const done = vehicle.maintenanceEvents.filter((e) => e.status === "COMPLETED" && !e.id.startsWith("chk_"));
+    const done = vehicle.maintenanceEvents.filter((e) => e.status === "COMPLETED" && !/^(chk|info)_/.test(e.id));
 
     const recent = [
       ...vehicle.logbookRecords.map((r) => ({
@@ -382,6 +413,7 @@ export async function garageRoutes(app: FastifyInstance) {
       status,
       topEvent: open[0] ?? null,
       open,
+      calendar,
       recent: recent.slice(0, 20),
     };
   });
@@ -391,7 +423,11 @@ export async function garageRoutes(app: FastifyInstance) {
     const event = (await prisma.maintenanceEvent.findUnique({ where: { id: eventId } })) ?? notFound("Event");
     const vehicle = await ownedVehicle(request.user.customerId, event.vehicleId);
     const last = await prisma.logbookRecord.findFirst({
-      where: { vehicleId: vehicle.id, recordType: { contains: event.title.split(" ")[0], mode: "insensitive" } },
+      where: {
+        vehicleId: vehicle.id,
+        verificationStatus: "VERIFIED",
+        ...(event.serviceKey ? { serviceKey: event.serviceKey } : { recordType: { contains: event.title.split(" ")[0], mode: "insensitive" } }),
+      },
       orderBy: { recordDate: "desc" },
     });
     const coverageId = event.id.startsWith("cov_") ? event.id.split("_")[1] : null;
@@ -415,6 +451,7 @@ export async function garageRoutes(app: FastifyInstance) {
       fail(400, "CANNOT_DISMISS", "This item closes when its record is updated", "يُغلق هذا التنبيه عند تحديث السجل الخاص به");
     }
     await prisma.maintenanceEvent.update({ where: { id: eventId }, data: { status: "DISMISSED" } });
+    await resolveActions(eventId);
     return { success: true };
   });
 

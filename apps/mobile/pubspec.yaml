@@ -26,6 +26,8 @@ dependencies:
   file_picker: ^11.0.3
   url_launcher: ^6.3.3
   lucide_icons_flutter: ^4.0.5
+  workmanager: ^0.10.11
+  flutter_local_notifications: ^23.2.0
 
 dev_dependencies:
   flutter_test:

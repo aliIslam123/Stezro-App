@@ -15,8 +15,11 @@ const TITLES: Record<string, [string, string]> = {
 export async function supportRoutes(app: FastifyInstance) {
   /** Contact details and published policies. Needed before sign-in, so it is public. */
   app.get("/support/info", async () => {
-    const { privilegesEnabled: _p, firstChapterDays: _d, ...info } = await getSettings();
-    return info;
+    const s = await getSettings();
+    return {
+      supportPhone: s.supportPhone, supportWhatsapp: s.supportWhatsapp, supportEmail: s.supportEmail,
+      privacyPolicy: s.privacyPolicy, privacyPolicyAr: s.privacyPolicyAr, termsOfUse: s.termsOfUse, termsOfUseAr: s.termsOfUseAr,
+    };
   });
 
   app.get("/support/requests", { preHandler: [authenticate] }, async (request) => ({

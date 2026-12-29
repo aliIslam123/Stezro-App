@@ -78,9 +78,7 @@ Marker pin(LatLng point, Color color, {IconData icon = LucideIcons.mapPin, Strin
               boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 8, offset: Offset(0, 2))],
             ),
             child: Center(
-              child: label != null
-                  ? Text(label, style: const TextStyle(color: Color(0xFF181A1A), fontWeight: FontWeight.w700, fontSize: 14))
-                  : Icon(icon, size: 18, color: const Color(0xFF181A1A)),
+              child: label != null ? Text(label, style: const TextStyle(color: Color(0xFF181A1A), fontWeight: FontWeight.w700, fontSize: 14)) : Icon(icon, size: 18, color: const Color(0xFF181A1A)),
             ),
           ),
         ),

@@ -10,7 +10,7 @@ import '../../core/ui.dart';
 import '../attachments.dart';
 import '../media.dart';
 import '../mileage_field.dart';
-import 'chapter_pages.dart';
+import '../file_page.dart';
 import 'logbook_tab.dart';
 
 class RecordPage extends ConsumerWidget {
@@ -133,8 +133,8 @@ class _ResubmitState extends ConsumerState<_Resubmit> {
 }
 
 class AddRecordPage extends ConsumerStatefulWidget {
-  final String? type;
-  const AddRecordPage({super.key, this.type});
+  final String? type, notes;
+  const AddRecordPage({super.key, this.type, this.notes});
   @override
   ConsumerState<AddRecordPage> createState() => _AddRecordPageState();
 }
@@ -144,7 +144,7 @@ class _AddRecordPageState extends ConsumerState<AddRecordPage> {
   final _other = TextEditingController();
   final _mileage = TextEditingController();
   final _provider = TextEditingController();
-  final _notes = TextEditingController();
+  late final _notes = TextEditingController(text: widget.notes);
   final _files = Attachments(max: 5, allowPdf: true);
   DateTime _date = DateTime.now();
   late String _type = widget.type ?? 'Routine maintenance';

@@ -141,8 +141,15 @@ describe("Sterzo API", () => {
     await call("partner", "PATCH", `/bookings/${id}/status`, { status: "IN_PROGRESS" });
     const over = await call("partner", "POST", `/bookings/${id}/complete`, { finalAmountEgp: 5000 });
     assert.equal(over.body.error, "PRICE_NEEDS_APPROVAL");
-    await call("partner", "POST", `/bookings/${id}/quotation`, { amountEgp: 5000, description: "Extra hose" });
-    await call("owner", "PATCH", `/bookings/${id}/quotation/respond`, { decision: "CUSTOMER_APPROVED" });
+    await call("partner", "POST", `/bookings/${id}/work-quotes`, { reason: "Extra hose", additionalEgp: 700 });
+    const quoted = await call("partner", "POST", `/bookings/${id}/work-quotes`, { reason: "Extra hose and clamp", additionalEgp: 1000 });
+    const [current, old] = quoted.body.workQuotes;
+    assert.deepEqual([current.version, old.status], [2, "SUPERSEDED"]);
+    const answer = (who: string, quoteId: string, body: object) => call(who, "POST", `/bookings/${id}/work-quotes/${quoteId}/respond`, body);
+    assert.equal((await answer("owner", old.id, { approve: true })).status, 409, "a replaced version cannot be approved");
+    assert.equal((await answer("other", current.id, { approve: true })).status, 403);
+    assert.equal((await answer("admin", current.id, { approve: true })).body.error, "NOTE_REQUIRED");
+    assert.equal((await answer("owner", current.id, { approve: true })).body.priceEgp, 5000);
 
     const { mileage } = await prisma.vehicle.findUniqueOrThrow({ where: { id: bmwId } });
     const invoicePath = (await upload("partner")).body.filePath;
@@ -174,6 +181,7 @@ describe("Sterzo API", () => {
   });
 
   it("credits points once, only after admin approval, and lets a partner use a voucher once", async () => {
+    await prisma.appSetting.update({ where: { key: "privilegesEnabled" }, data: { value: "true" } });
     const filePath = (await upload("owner")).body.filePath;
     const invoice = {
       vehicleId: bmwId, providerName: "Bavarian Auto Care", invoiceNumber: `INV-${run}`, invoiceDate: "2026-12-09",
@@ -196,6 +204,7 @@ describe("Sterzo API", () => {
     assert.equal((await call("partner", "POST", "/partner/vouchers/check", { code: voucher.body.code })).body.valueEgp, 500);
     assert.equal((await call("partner", "POST", "/partner/vouchers/use", { code: voucher.body.code })).status, 200);
     assert.equal((await call("partner", "POST", "/partner/vouchers/use", { code: voucher.body.code })).status, 404);
+    await prisma.appSetting.update({ where: { key: "privilegesEnabled" }, data: { value: "false" } });
   });
 
   it("computes points from the rules", () => {
@@ -212,14 +221,17 @@ describe("Sterzo API", () => {
     assert.equal(points(500000, "SERVICE_BAY"), 2000);
   });
 
-  it("switches Owner Privileges off on the server", async () => {
-    await call("admin", "PATCH", "/admin/settings", { privilegesEnabled: false });
-    try {
-      assert.equal((await call("owner", "GET", "/loyalty/summary")).body.error, "PRIVILEGES_DISABLED");
-      assert.equal((await call("owner", "GET", "/garage")).body.privilegesEnabled, false);
-    } finally {
-      await call("admin", "PATCH", "/admin/settings", { privilegesEnabled: true });
-    }
+  it("keeps points off everywhere: no earning, no redeeming, no vouchers", async () => {
+    assert.equal((await call("owner", "GET", "/loyalty/summary")).body.error, "PRIVILEGES_DISABLED");
+    assert.equal((await call("partner", "POST", "/partner/vouchers/check", { code: "STZ-X" })).body.error, "PRIVILEGES_DISABLED");
+    const garage = (await call("owner", "GET", "/garage")).body;
+    assert.deepEqual([garage.privilegesEnabled, garage.pointsBalance], [false, undefined]);
+    const filePath = (await upload("owner")).body.filePath;
+    const created = await call("owner", "POST", "/invoices", {
+      vehicleId: bmwId, providerName: "Any", invoiceNumber: `OFF-${run}`, invoiceDate: "2026-12-10", amountEgp: 3000, serviceCategory: "SERVICE_BAY", filePath,
+    });
+    assert.equal((await call("admin", "POST", `/invoices/${created.body.id}/review`, { decision: "VERIFIED" })).status, 200);
+    assert.equal(await prisma.pointsLedger.count({ where: { invoiceId: created.body.id } }), 0);
   });
 
   it("runs a roadside job through the driver link", async () => {
@@ -323,7 +335,7 @@ describe("Sterzo API", () => {
   it("answers every admin and partner page", async () => {
     for (const url of [
       "overview", "customers", "support", "vehicles", "logbook", "pulse", "articles", "partners", "cases", "settings",
-      "reconciliation?month=2026-12", "notifications", "staff", "audit-logs",
+      "reconciliation?month=2026-12", "notifications", "schedule", "rules", "feedback", "staff", "audit-logs",
     ]) {
       assert.equal((await call("admin", "GET", `/admin/${url}`)).status, 200, url);
       assert.equal((await call("partner", "GET", `/admin/${url}`)).status, 403, url);

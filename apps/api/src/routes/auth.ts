@@ -217,6 +217,7 @@ export async function authRoutes(app: FastifyInstance) {
       email: user.email,
       mustChangePassword: user.mustChangePassword,
       accountType: user.accountType,
+      staffRole: user.accountType === "ADMIN" ? user.staffRole : undefined,
       preferredTheme: user.preferredTheme,
       preferredLocale: user.preferredLocale,
       pushEnabled: user.pushEnabled,
@@ -226,7 +227,6 @@ export async function authRoutes(app: FastifyInstance) {
       customer: user.customer && {
         id: user.customer.id,
         city: user.customer.city,
-        pointsBalance: settings.privilegesEnabled ? user.customer.pointsBalance : 0,
       },
       partner: user.partner,
     };

@@ -5,6 +5,7 @@ import { carName, ltr, useData, useParam, useUi } from "@/ui/core";
 import { Actions, Button, Chip, Facts, FileLink, List, Load, Page, Panel, send, Split, Tabs, useAsk } from "@/ui/kit";
 import { useStates } from "@/ui/states";
 import { useCoverageFields, useEventFields } from "./fields";
+import { Rules } from "./rules";
 
 export default function PulsePage() {
   const { t, pick, date, km } = useUi();
@@ -43,8 +44,8 @@ export default function PulsePage() {
       text={t("Dates, mileage and cover that keep each vehicle's Pulse right.", "المواعيد والعداد والتغطية التي تحافظ على دقة نبض كل سيارة.")}
       action={
         <>
-          <Button look="line" onClick={addEvent}>{t("Add event", "إضافة حدث")}</Button>
-          <Button onClick={addCoverage}>{t("Add coverage", "إضافة تغطية")}</Button>
+          {!showsCoverage && view !== "rules" && <Button onClick={addEvent}>{t("Add event", "إضافة حدث")}</Button>}
+          {showsCoverage && <Button onClick={addCoverage}>{t("Add coverage", "إضافة تغطية")}</Button>}
         </>
       }
     >
@@ -67,9 +68,10 @@ export default function PulsePage() {
                   ["coverage", t("Warranty Wallet", "محفظة الضمانات"), coverage.length],
                   ["expiring", t("Needs attention", "تحتاج متابعة"), expiring.length],
                   ["closed", t("Past", "السابقة")],
+                  ["rules", t("Maintenance rules", "قواعد الصيانة")],
                 ]}
               />
-              <Split
+              {view === "rules" ? <Rules /> : <Split
                 panel={
                   event ? (
                     <Panel title={pick(event.title, event.titleAr)} text={carName(event.vehicle)} onClose={() => setId(null)}>
@@ -80,6 +82,7 @@ export default function PulsePage() {
                           [t("Due mileage", "العداد عند الاستحقاق"), km(event.dueMileage)],
                           [t("Mileage now", "العداد الآن"), km(event.vehicle.mileage)],
                           [t("Why it matters", "أهميته"), pick(event.description, event.descriptionAr)],
+                          [t("Where it comes from", "مصدره"), pick(event.reason, event.reasonAr)],
                         ]}
                       />
                       {event.status === "UPCOMING" && (
@@ -164,7 +167,7 @@ export default function PulsePage() {
                     ]}
                   />
                 )}
-              </Split>
+              </Split>}
             </>
           );
         }}

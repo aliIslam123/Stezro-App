@@ -86,7 +86,8 @@ export async function invoicesLoyaltyRoutes(app: FastifyInstance) {
   app.get("/invoices", { preHandler: [authenticate] }, async (request) => {
     const { status } = request.query as { status?: string };
     const { accountType, customerId, partnerId } = request.user;
-    const rules = await prisma.loyaltyRule.findMany({ where: { activeStatus: true } });
+    const { privilegesEnabled } = await getSettings();
+    const rules = privilegesEnabled ? await prisma.loyaltyRule.findMany({ where: { activeStatus: true } }) : [];
     const invoices = await prisma.invoice.findMany({
       where: {
         ...(accountType === "CUSTOMER" ? { customerId } : accountType === "PARTNER" ? { partnerId } : {}),
@@ -107,7 +108,7 @@ export async function invoicesLoyaltyRoutes(app: FastifyInstance) {
         ...i,
         customer: { id: customer.id, name: customer.user.name, phone: accountType === "ADMIN" ? customer.user.phone : null },
         fileUrl: fileUrl(filePath),
-        points: pointsLedger[0]?.points ?? pointsFor(rules, i),
+        points: privilegesEnabled ? (pointsLedger[0]?.points ?? pointsFor(rules, i)) : null,
       })),
     };
   });
@@ -305,6 +306,7 @@ export async function invoicesLoyaltyRoutes(app: FastifyInstance) {
   }
 
   app.post("/partner/vouchers/check", { preHandler: [requireRole("PARTNER")] }, async (request) => {
+    await assertPrivilegesOn();
     const v = await findVoucher(voucherCode.parse(request.body).code);
     if (v.reward.partnerId && v.reward.partnerId !== request.user.partnerId) {
       fail(403, "VOUCHER_OTHER_PARTNER", "This voucher is for another partner", "هذا الكود مخصص لشريك آخر");
@@ -313,6 +315,7 @@ export async function invoicesLoyaltyRoutes(app: FastifyInstance) {
   });
 
   app.post("/partner/vouchers/use", { preHandler: [requireRole("PARTNER")] }, async (request) => {
+    await assertPrivilegesOn();
     const v = await findVoucher(voucherCode.parse(request.body).code);
     if (v.reward.partnerId && v.reward.partnerId !== request.user.partnerId) {
       fail(403, "VOUCHER_OTHER_PARTNER", "This voucher is for another partner", "هذا الكود مخصص لشريك آخر");
@@ -385,6 +388,7 @@ export async function invoicesLoyaltyRoutes(app: FastifyInstance) {
   });
 
   app.post("/loyalty/adjust", admin, async (request, reply) => {
+    await assertPrivilegesOn();
     const body = z
       .object({
         customerId: z.string(),

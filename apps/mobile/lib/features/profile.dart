@@ -37,8 +37,6 @@ class ProfileTab extends ConsumerWidget {
             onTap: () => context.push('/profile/vehicles'),
           ),
           RowItem(icon: 'booking--calendar', title: context.t('My requests & bookings', 'طلباتي وحجوزاتي'), subtitle: context.t('View active and past requests', 'النشطة والسابقة'), onTap: () => context.push('/requests')),
-          if (user['privilegesEnabled'] == true)
-            RowItem(icon: LucideIcons.gem, title: context.t('Owner Privileges', 'مزايا المالك'), subtitle: context.t('Points, rewards and vouchers', 'النقاط والمكافآت والقسائم'), onTap: () => context.push('/privileges')),
           RowItem(icon: 'profile--settings', title: context.t('Account settings', 'إعدادات الحساب'), subtitle: context.t('Security, language and appearance', 'الأمان واللغة والمظهر'), onTap: () => context.push('/profile/settings')),
           RowItem(icon: 'profile--notification-preferences', title: context.t('Notification preferences', 'تفضيلات الإشعارات'), subtitle: context.t('Choose what you receive', 'اختر ما يصلك'), onTap: () => context.push('/profile/notifications')),
           RowItem(icon: 'profile--support', title: context.t('Support', 'الدعم'), subtitle: context.t('Contact Sterzo', 'تواصل مع ستيرزو'), onTap: () => context.push('/support')),
@@ -283,7 +281,7 @@ class NotificationPrefsPage extends ConsumerStatefulWidget {
 }
 
 class _NotificationPrefsPageState extends ConsumerState<NotificationPrefsPage> {
-  late final _prefs = Json.from(ref.read(sessionProvider).user['notificationPrefs'] as Map? ?? const {});
+  late final _prefs = {...Json.from(ref.read(sessionProvider).user['notificationPrefs'] as Map? ?? const {}), 'push': ref.read(sessionProvider).user['pushEnabled'] != false};
 
   @override
   Widget build(BuildContext context) => SterzoPage(
@@ -295,6 +293,7 @@ class _NotificationPrefsPageState extends ConsumerState<NotificationPrefsPage> {
           Muted(context.t('Choose the updates that matter to you.', 'اختر التحديثات التي تهمك.')),
           const Gap(18),
           for (final (key, label) in [
+            ('push', context.t('Alerts on this phone', 'تنبيهات على الموبايل')),
             ('maintenance', context.t('Maintenance reminders', 'تذكيرات الصيانة')),
             ('mileage', context.t('Mileage & check-ins', 'تحديث العداد')),
             ('coverage', context.t('Warranty & expiry updates', 'الضمان وتواريخ الانتهاء')),
@@ -318,6 +317,7 @@ class _NotificationPrefsPageState extends ConsumerState<NotificationPrefsPage> {
             context.t('Save preferences', 'حفظ التفضيلات'),
             onPressed: () async {
               await ref.read(sessionProvider.notifier).update({
+                'pushEnabled': _prefs['push'] != false,
                 'notificationPrefs': {for (final k in const ['maintenance', 'mileage', 'coverage', 'pulse']) k: _prefs[k] != false},
               });
               if (context.mounted) toast(context, context.t('Saved.', 'تم الحفظ.'));

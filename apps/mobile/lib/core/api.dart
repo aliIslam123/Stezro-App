@@ -100,6 +100,7 @@ class Api {
 
   Future<Json> get(String path) => _send('GET', path);
   Future<Json> post(String path, [Json? body]) => _send('POST', path, data: body ?? const {});
+  Future<Json> put(String path, Json body) => _send('PUT', path, data: body);
   Future<Json> patch(String path, Json body) => _send('PATCH', path, data: body);
 
   /// Uploads a private file and returns the path to attach to a record.

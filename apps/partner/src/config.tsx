@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, Clock, Package, Settings, Sun, Truck, Wrench } from "lucide-react";
+import { CalendarCheck, Clock, MessageSquareWarning, Package, Settings, Sun, Truck, Wrench } from "lucide-react";
 import { useData, useUi } from "@/ui/core";
 
 export const APP = {
@@ -39,6 +39,7 @@ export function useNavigation() {
         ...(work.workshop ? [{ href: "/requests", label: t("Requests & Bookings", "الطلبات والحجوزات"), icon: CalendarCheck, count: o?.requests }] : []),
         ...(work.roadside ? [{ href: "/roadside", label: t("Roadside", "المساعدة على الطريق"), icon: Truck, count: o?.roadside }] : []),
         ...(work.parts ? [{ href: "/products", label: t("Product Requests", "طلبات المنتجات"), icon: Package, count: o?.products }] : []),
+        ...(o?.issues || o?.issuesTotal ? [{ href: "/issues", label: t("Customer issues", "مشكلات العملاء"), icon: MessageSquareWarning, count: o.issues }] : []),
       ],
     },
     {

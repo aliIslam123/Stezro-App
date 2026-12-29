@@ -9,7 +9,6 @@ import { Actions, Button, Chip, Facts, FileLink, List, Load, Note, Page, Panel, 
 type Customer = {
   id: string;
   city: string | null;
-  pointsBalance: number;
   user: { id: string; name: string; username: string | null; phone: string | null; email: string | null; status: string; mustChangePassword: boolean; createdAt: string };
   ownerships: { vehicle: { id: string; sterzoId: string; make: string; model: string } }[];
   _count: { bookings: number; invoices: number };
@@ -77,7 +76,7 @@ export default function CustomersPage() {
 
   return (
     <Page
-      title={t("Customers & Ownership", "العملاء والملكية")}
+      title={t("Customers", "العملاء والملكية")}
       text={t("Accounts, activation and what customers ask for.", "الحسابات والتفعيل وطلبات العملاء.")}
       action={<Button onClick={create}>{t("Create account", "إنشاء حساب")}</Button>}
     >
@@ -114,7 +113,6 @@ export default function CustomersPage() {
                           [t("City", "المدينة"), customer.city],
                           [t("Since", "منذ"), date(customer.user.createdAt)],
                           [t("Bookings and invoices", "الحجوزات والفواتير"), `${customer._count.bookings} · ${customer._count.invoices}`],
-                          [t("Points", "النقاط"), num(customer.pointsBalance)],
                         ]}
                       />
                       <div>
@@ -165,24 +163,6 @@ export default function CustomersPage() {
                           {t("Edit customer", "تعديل العميل")}
                         </Button>
                         <Button look="line" onClick={() => reset(customer.user)}>{t("Reset password", "إعادة تعيين كلمة المرور")}</Button>
-                        <Button
-                          look="line"
-                          onClick={() =>
-                            ask({
-                              title: t("Adjust points", "تعديل النقاط"),
-                              text: t(`Balance now: ${num(customer.pointsBalance)}`, `الرصيد الحالي: ${num(customer.pointsBalance)}`),
-                              fields: [
-                                { name: "points", label: t("Points to add (use - to remove)", "النقاط المضافة (استخدم - للخصم)"), type: "number", required: true },
-                                { name: "reason", label: t("Reason", "السبب"), required: true },
-                              ],
-                              submit: t("Save adjustment", "حفظ التعديل"),
-                              done: t("Points adjusted.", "تم تعديل النقاط."),
-                              run: (b) => send("/loyalty/adjust", "POST", { ...b, customerId: customer.id }),
-                            })
-                          }
-                        >
-                          {t("Adjust points", "تعديل النقاط")}
-                        </Button>
                         <SuspendButton user={customer.user} ask={ask} />
                       </Actions>
                     </Panel>
@@ -256,7 +236,6 @@ export default function CustomersPage() {
                       { head: t("Customer", "العميل"), cell: (c) => c.user.name },
                       { head: t("Vehicles", "السيارات"), cell: (c) => c.ownerships.map((o) => carName(o.vehicle)).join(t(", ", "، ")) || t("None yet", "لا توجد بعد") },
                       { head: t("Phone", "الهاتف"), cell: (c) => ltr(c.user.phone) },
-                      { head: t("Points", "النقاط"), cell: (c) => num(c.pointsBalance) },
                       { head: t("Access", "الدخول"), cell: (c) => <Chip tone={access(c.user)[1]}>{access(c.user)[0]}</Chip> },
                     ]}
                   />

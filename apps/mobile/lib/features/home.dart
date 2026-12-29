@@ -3,15 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../core/alerts.dart';
 import '../core/api.dart';
 import '../core/format.dart';
 import '../core/labels.dart';
+import '../core/router.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
 import 'access/access_tab.dart';
 import 'logbook/logbook_tab.dart';
 import 'media.dart';
+import 'notifications.dart';
 import 'profile.dart';
 import 'pulse/pulse_tab.dart';
 
@@ -32,18 +35,40 @@ class _HomeTabsState extends ConsumerState<HomeTabs> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _startTimer();
+    final router = ref.read(routerProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) => startAlerts((link) {
+          final to = safeLink(link) ?? '/notifications';
+          tabs.contains(to) ? router.go(to) : router.push(to);
+        }));
   }
 
   void _startTimer() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 60), (_) => ref.invalidate(dataProvider('/notifications')));
+    _timer = Timer.periodic(const Duration(seconds: 45), (_) => _check());
+  }
+
+  /// New messages show once as a banner; the inbox refreshes with them.
+  Future<void> _check() async {
+    ref.invalidate(dataProvider('/notifications'));
+    try {
+      final items = ((await ref.read(apiProvider).post('/notifications/alerts'))['items'] as List).cast<Map>();
+      if (items.isEmpty || !mounted) return;
+      final router = ref.read(routerProvider);
+      final overlay = router.routerDelegate.navigatorKey.currentState?.overlay;
+      // The most urgent one is shown; the rest wait in the inbox.
+      items.sort((a, b) => (a['priority'] as int).compareTo(b['priority'] as int));
+      if (overlay != null) showBanner(overlay, items.first, (link) => tabs.contains(link) ? router.go(link) : router.push(link));
+      ref.invalidate(dataProvider);
+    } catch (_) {
+      // Tried again at the next turn.
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.invalidate(dataProvider('/garage'));
-      ref.invalidate(dataProvider('/notifications'));
+      _check();
       _startTimer();
     } else if (state == AppLifecycleState.paused) {
       _timer?.cancel();
@@ -67,8 +92,7 @@ class _HomeTabsState extends ConsumerState<HomeTabs> with WidgetsBindingObserver
         index: widget.index,
         sizing: StackFit.expand,
         children: [
-          for (final (i, page) in pages.indexed)
-            _visited.contains(i) ? TickerMode(enabled: i == widget.index, child: page) : const SizedBox.shrink(),
+          for (final (i, page) in pages.indexed) _visited.contains(i) ? TickerMode(enabled: i == widget.index, child: page) : const SizedBox.shrink(),
         ],
       ),
       bottomNavigationBar: SterzoNav(active: widget.index),
@@ -167,24 +191,27 @@ class GarageTab extends ConsumerWidget {
             ),
           ),
         ),
-        // The light studio photograph needs a veil for the text above the vehicle.
-        if (!context.isDark)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 300,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [context.c.background.withValues(alpha: .86), context.c.background.withValues(alpha: .74), context.c.background.withValues(alpha: 0)],
-                  stops: const [0, .7, 1],
-                ),
+        // Keeps the name and the wordmark readable over the photograph.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 300,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  context.c.background.withValues(alpha: context.isDark ? .6 : .86),
+                  context.c.background.withValues(alpha: context.isDark ? .42 : .74),
+                  context.c.background.withValues(alpha: 0)
+                ],
+                stops: const [0, .7, 1],
               ),
             ),
           ),
+        ),
         SafeArea(
           bottom: false,
           child: RefreshIndicator(
@@ -248,7 +275,7 @@ class _Vehicle extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(ltr('${vehicle['sterzoId']}'), style: TextStyle(color: context.c.accent, fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 1)),
+              Text(isolate('${ref.watch(sessionProvider).user['name'] ?? ''}'), style: TextStyle(color: context.c.accent, fontSize: 15, fontWeight: FontWeight.w600)),
               const Gap(2),
               InkWell(
                 onTap: vehicles.length < 2 ? null : () => _pick(context, ref, vehicles),
@@ -283,39 +310,20 @@ class _Vehicle extends ConsumerWidget {
               const Gap(18),
               if (next != null) _NextEvent(event: next),
               const Gap(14),
-              _Quick(rows: [
-                [
-                  _QuickCard(icon: 'navigation--logbook', title: context.t('Logbook', 'السجل'), text: context.t('Your record', 'سجل سيارتك'), onTap: () => context.go('/logbook')),
-                  _QuickCard(icon: 'navigation--pulse', title: context.t('Pulse', 'النبض'), text: context.t('Stay ahead', 'ابقَ على اطلاع'), color: context.c.pulse, onTap: () => context.go('/pulse')),
-                ],
-                [
-                  _QuickCard(icon: 'garage--coverage', title: context.t('Coverage', 'التغطية'), text: context.t("What's covered", 'الضمان والتأمين'), onTap: () => context.push('/pulse/coverage')),
-                  _QuickCard(icon: 'navigation--access', title: context.t('Access', 'الخدمات'), text: context.t('We move', 'نتحرك معك'), onTap: () => context.go('/access')),
-                ],
+              _Quick(items: [
+                ('navigation--logbook', context.t('Logbook', 'السجل'), null, () => context.go('/logbook')),
+                ('navigation--pulse', context.t('Pulse', 'النبض'), context.c.pulse, () => context.go('/pulse')),
+                ('garage--coverage', context.t('Coverage', 'التغطية'), null, () => context.push('/pulse/coverage')),
+                ('navigation--access', context.t('Access', 'الخدمات'), null, () => context.go('/access')),
               ]),
-              if (garage['privilegesEnabled'] == true) ...[
-                const Gap(10),
-                SterzoCard(
-                  onTap: () => context.push('/privileges'),
-                  child: Row(
-                    children: [
-                      Icon(LucideIcons.gem, color: context.c.accent, size: 22),
-                      const SizedBox(width: 14),
-                      Expanded(child: Text(context.t('Owner Privileges', 'مزايا المالك'), style: const TextStyle(fontWeight: FontWeight.w600))),
-                      Text(
-                        '${number(garage['pointsBalance'] as num)} ${context.t('points', 'نقطة')}',
-                        style: TextStyle(color: context.c.accent, fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(width: 8),
-                      const Chevron(),
-                    ],
-                  ),
-                ),
-              ],
               if (chapter != null && (chapter['daysLeft'] as int) > 0) ...[
                 const Gap(10),
-                NoteStrip(
-                  '${context.t('The First Chapter', 'الفصل الأول')}: ${context.t('Sterzo support until', 'دعم ستيرزو حتى')} ${context.date(chapter['endsAt'])} · ${context.t('${context.days(chapter['daysLeft'] as int)} left', 'باقي ${context.days(chapter['daysLeft'] as int)}')}',
+                Center(
+                  child: Text(
+                    '${context.t('The First Chapter', 'الفصل الأول')} · ${context.t('Sterzo support until', 'دعم ستيرزو حتى')} ${context.date(chapter['endsAt'])}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5, color: context.c.textMuted, height: 1.5),
+                  ),
                 ),
               ],
             ],
@@ -436,42 +444,39 @@ class _NextEvent extends StatelessWidget {
       );
 }
 
+/// Four short ways in, on one line. Large text moves them to two lines.
 class _Quick extends StatelessWidget {
-  final List<List<Widget>> rows;
-  const _Quick({required this.rows});
+  final List<(String, String, Color?, VoidCallback)> items;
+  const _Quick({required this.items});
 
   @override
-  Widget build(BuildContext context) => Column(
-        children: [
-          for (final row in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: IntrinsicHeight(
-                child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(child: row[0]), const SizedBox(width: 10), Expanded(child: row[1])]),
-              ),
-            ),
-        ],
-      );
-}
-
-class _QuickCard extends StatelessWidget {
-  final String icon, title, text;
-  final VoidCallback onTap;
-  final Color? color;
-  const _QuickCard({required this.icon, required this.title, required this.text, required this.onTap, this.color});
-
-  @override
-  Widget build(BuildContext context) => SterzoCard(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppIcon(icon, size: 26, color: color),
-            const Gap(14),
-            Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-            const Gap(1),
-            Text(text, style: TextStyle(fontSize: 12.5, color: context.c.textSecondary)),
-          ],
-        ),
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          final columns = MediaQuery.textScalerOf(context).scale(1) > 1.35 || box.maxWidth < 280 ? 2 : 4;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (icon, title, color, onTap) in items)
+                SizedBox(
+                  width: (box.maxWidth - 8 * (columns - 1)) / columns - .01,
+                  child: Semantics(
+                    button: true,
+                    child: SterzoCard(
+                      onTap: onTap,
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+                      child: Column(
+                        children: [
+                          AppIcon(icon, size: 26, color: color),
+                          const Gap(9),
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(title, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
       );
 }

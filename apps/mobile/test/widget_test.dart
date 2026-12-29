@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sterzo_mobile/core/api.dart';
 import 'package:sterzo_mobile/core/format.dart';
+import 'package:sterzo_mobile/core/router.dart';
 import 'package:sterzo_mobile/core/state.dart';
 import 'package:sterzo_mobile/features/notifications.dart';
 import 'package:sterzo_mobile/main.dart';
@@ -62,6 +63,8 @@ Future<ProviderContainer> open(WidgetTester tester, FakeApi api, {Locale? locale
   final container = ProviderContainer(overrides: [apiProvider.overrideWithValue(api)]);
   if (locale != null) container.read(localeProvider.notifier).set(locale);
   await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const SterzoApp()));
+  // The signature is written before the first screen.
+  await settle(tester);
   await settle(tester);
   return container;
 }
@@ -150,6 +153,44 @@ void main() {
     await close(tester, c);
   });
 
+  testWidgets('the garage greets the owner by name and shows no points', (tester) async {
+    final car = {'id': 'v1', 'sterzoId': 'STZ-0001', 'make': 'BMW', 'model': '540i', 'year': 2024, 'mileage': 21000, 'status': {'code': 'OK', 'count': 0}, 'photos': <Map>[], 'film': null, 'nextEvent': null, 'firstChapter': null};
+    final c = await open(tester, FakeApi({...server(), '/garage': {'vehicles': [car]}}, signedIn: true));
+    expect(find.textContaining('Test Owner'), findsOneWidget);
+    expect(find.textContaining('STZ-0001'), findsNothing);
+    expect(find.textContaining('points'), findsNothing);
+    await close(tester, c);
+  });
+
+  testWidgets('extra work shows the full price and waits for a clear answer', (tester) async {
+    final api = FakeApi({
+      ...server(),
+      '/bookings/b1': {
+        'id': 'b1', 'reference': 'BK-1', 'status': 'IN_PROGRESS', 'priceEgp': 4500, 'preferredDate': '2026-12-01', 'preferredTime': '10:00',
+        'service': {'name': 'Brakes', 'nameAr': 'فرامل', 'routeKey': 'BRAKES'},
+        'partner': {'id': 'p1', 'businessName': 'Garage A'},
+        'branch': {'id': 'br', 'name': 'Main', 'nameAr': 'الرئيسي', 'city': 'Cairo'},
+        'vehicle': {'make': 'BMW', 'model': '540i', 'year': 2024},
+        'workQuotes': [
+          {'id': 'q1', 'status': 'PENDING', 'reason': 'Discs are worn', 'originalEgp': 4500, 'additionalEgp': 3200, 'totalEgp': 7700, 'expiresAt': '2026-12-03T10:00:00Z'},
+        ],
+      },
+    }, signedIn: true);
+    final c = await open(tester, api);
+    c.read(routerProvider).push('/bookings/b1');
+    await settle(tester);
+    expect(find.textContaining('7,700'), findsOneWidget);
+    expect(api.sent.where((s) => s.$1.contains('respond')), isEmpty);
+    await tester.ensureVisible(find.text('Approve'));
+    await settle(tester);
+    await tester.tap(find.text('Approve'));
+    await settle(tester);
+    final (path, body) = api.sent.lastWhere((s) => s.$1.contains('respond'));
+    expect(path, '/bookings/b1/work-quotes/q1/respond');
+    expect(body, {'approve': true});
+    await close(tester, c);
+  });
+
   test('numbers typed in Arabic are understood', () {
     expect(parseWhole('١٨٬٥٠٠'), 18500);
     expect(parseWhole('18,500'), 18500);
@@ -159,6 +200,8 @@ void main() {
 
   test('a notification never leads outside the app', () {
     expect(safeLink('/bookings/abc'), '/bookings/abc');
+    expect(safeLink('/issues/abc'), '/issues/abc');
+    expect(safeLink('/privileges'), '/garage');
     expect(safeLink('/something-new'), '/garage');
     expect(safeLink('https://example.com'), isNull);
     expect(safeLink(null), isNull);

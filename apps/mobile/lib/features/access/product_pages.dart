@@ -92,7 +92,9 @@ class _PartsPageState extends ConsumerState<PartsPage> {
                           children: [
                             for (final p in parts.where((p) => p['category'] == key)) _PartRow(part: p),
                             if (!parts.any((p) => p['category'] == key))
-                              Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Muted(context.t('Nothing is listed here. Request the part you need.', 'لا يوجد شيء مدرج هنا. اطلب القطعة التي تحتاجها.'))),
+                              Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  child: Muted(context.t('Nothing is listed here. Request the part you need.', 'لا يوجد شيء مدرج هنا. اطلب القطعة التي تحتاجها.'))),
                           ],
                         ),
                       ),
@@ -243,7 +245,8 @@ class _ProductPageState extends ConsumerState<ProductPage> {
             subtitle: context.t('The partner confirms compatibility before you pay.', 'يؤكد الشريك التوافق قبل الدفع.'),
           ),
           RowItem(icon: LucideIcons.tag, title: priceText(context, p)),
-          RowItem(icon: LucideIcons.store, title: partnerName(context, p['partner'] as Map), subtitle: context.t('Sold by the partner. You pay the partner directly.', 'يباع من الشريك والدفع له مباشرة.')),
+          RowItem(
+              icon: LucideIcons.store, title: partnerName(context, p['partner'] as Map), subtitle: context.t('Sold by the partner. You pay the partner directly.', 'يباع من الشريك والدفع له مباشرة.')),
           if (p['installationOffered'] == true)
             RowItem(
               icon: 'commerce--installation',
@@ -263,7 +266,9 @@ class _ProductPageState extends ConsumerState<ProductPage> {
                 'idempotencyKey': _key,
               });
               ref.invalidate(dataProvider);
-              if (context.mounted) openSent(context, '/product-requests/${res['id']}');
+              if (context.mounted) {
+                openSent(context, '/product-requests/${res['id']}', context.t('Request sent', 'تم إرسال الطلب'), context.t('The supplier will reply with a price.', 'المورد هيرد عليك بالسعر.'));
+              }
             },
           ),
         ];
@@ -305,7 +310,7 @@ class _RequestPartPageState extends ConsumerState<RequestPartPage> {
       'idempotencyKey': _key,
     });
     ref.invalidate(dataProvider);
-    if (mounted) openSent(context, '/product-requests/${res['id']}');
+    if (mounted) openSent(context, '/product-requests/${res['id']}', context.t('Request sent', 'تم إرسال الطلب'), context.t('The supplier will reply with a price.', 'المورد هيرد عليك بالسعر.'));
   }
 
   @override

@@ -8,13 +8,13 @@ import gold from "@/assets/wordmark-gold.png";
 import black from "@/assets/wordmark-black.png";
 import { APP, useNavigation } from "@/config";
 import { api, clearToken, getToken, realtimeUrl } from "./api";
+import { Splash } from "./brand";
 import { refreshAll, useData, useUi } from "./core";
 import { Button, Dialog } from "./kit";
 
 const EVENTS = [
   "booking.created",
   "booking.updated",
-  "quotation.updated",
   "availability.updated",
   "roadside.updated",
   "product.updated",
@@ -48,7 +48,13 @@ export function Switches() {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  return APP.open.some((p) => pathname.startsWith(p)) ? <>{children}</> : <SignedIn>{children}</SignedIn>;
+  return (
+    <>
+      {APP.open.some((p) => pathname.startsWith(p)) ? children : <SignedIn>{children}</SignedIn>}
+      {/* A driver opens a job link on the road. Nothing comes before it. */}
+      {!pathname.startsWith("/job") && <Splash />}
+    </>
+  );
 }
 
 function SignedIn({ children }: { children: React.ReactNode }) {

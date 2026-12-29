@@ -9,7 +9,7 @@ import '../core/ui.dart';
 /// Where a notification leads. Anything unknown opens the Garage rather than an error.
 String? safeLink(String? link) {
   if (link == null || !link.startsWith('/')) return null;
-  const known = ['/bookings/', '/roadside/', '/product-requests/', '/pulse', '/logbook', '/privileges', '/garage', '/support', '/requests', '/access', '/profile'];
+  const known = ['/bookings/', '/roadside/', '/product-requests/', '/pulse', '/logbook', '/issues/', '/garage', '/support', '/requests', '/access', '/profile'];
   return known.any(link.startsWith) ? link : '/garage';
 }
 
@@ -29,6 +29,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     if (type.startsWith('ROADSIDE')) return 'access--roadside';
     if (type.contains('PRODUCT') || type.contains('PART')) return 'access--parts-desk';
     if (type.startsWith('PULSE')) return 'navigation--pulse';
+    if (type == 'PERSONAL_REMINDER') return 'booking--time-slot';
+    if (type == 'STERZO_MESSAGE' || type == 'FIRST_CHAPTER') return 'access--sterzo-select';
+    if (type.startsWith('ISSUE')) return 'profile--support';
     if (type.contains('LOGBOOK') || type.contains('RECORD') || type.contains('MILEAGE')) return 'navigation--logbook';
     if (type.contains('COVERAGE')) return 'garage--coverage';
     if (type.contains('SUPPORT') || type.contains('ACCOUNT')) return 'profile--support';
@@ -81,7 +84,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               ),
             ];
           }
-          return [for (final n in items) _Notice(n: n, icon: _icon('${n['type']}'))];
+          // What waits for an answer stays on top, read or not. The server already sorted both groups.
+          final waiting = items.where((n) => n['needsAction'] == true).toList();
+          final rest = items.where((n) => n['needsAction'] != true).toList();
+          return [
+            if (waiting.isNotEmpty) SectionTitle(context.t('Waiting for you', 'في انتظارك')),
+            for (final n in waiting) _Notice(n: n, icon: _icon('${n['type']}')),
+            if (waiting.isNotEmpty && rest.isNotEmpty) SectionTitle(context.t('Updates', 'التحديثات')),
+            for (final n in rest) _Notice(n: n, icon: _icon('${n['type']}')),
+          ];
         }),
       ],
     );
@@ -134,4 +145,87 @@ class _Notice extends ConsumerWidget {
       ),
     );
   }
+}
+
+OverlayEntry? _banner;
+
+/// One new message over the open page. Urgent ones stay until they are opened or swiped away.
+void showBanner(OverlayState overlay, Map n, void Function(String link) onOpen) {
+  void close() {
+    _banner?.remove();
+    _banner = null;
+  }
+
+  close();
+  final entry = _banner = OverlayEntry(
+    builder: (context) => PositionedDirectional(
+      top: 0,
+      start: 0,
+      end: 0,
+      child: SafeArea(
+        child: _Banner(
+          n: n,
+          onClose: close,
+          onOpen: () {
+            close();
+            final link = safeLink(n['deepLink'] as String?);
+            onOpen(link ?? '/notifications');
+          },
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+  if (n['priority'] != 1) {
+    Future.delayed(const Duration(seconds: 6), () {
+      if (_banner == entry) close();
+    });
+  }
+}
+
+class _Banner extends StatelessWidget {
+  final Map n;
+  final VoidCallback onClose, onOpen;
+  const _Banner({required this.n, required this.onClose, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: context.reduceMotion ? 1 : 0, end: 1),
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOutCubic,
+        builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, -24 * (1 - t)), child: child)),
+        child: Dismissible(
+          key: ValueKey(n['id']),
+          direction: DismissDirection.up,
+          onDismissed: (_) => onClose(),
+          child: Semantics(
+            liveRegion: true,
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              decoration: const BoxDecoration(boxShadow: [BoxShadow(color: Colors.black38, blurRadius: 24, offset: Offset(0, 8))]),
+              child: SterzoCard(
+                border: context.c.accent.withValues(alpha: .7),
+                onTap: onOpen,
+                child: Row(
+                  children: [
+                    AppIcon(_NotificationsPageState._icon('${n['type'] ?? ''}'), size: 26),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(context.pick(n['title'], n['titleAr']), maxLines: 2, style: const TextStyle(fontWeight: FontWeight.w600, height: 1.35)),
+                          const Gap(2),
+                          Text(context.pick(n['body'], n['bodyAr']), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: context.c.textSecondary, height: 1.4)),
+                        ],
+                      ),
+                    ),
+                    const Chevron(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }

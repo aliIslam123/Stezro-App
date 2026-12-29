@@ -3,11 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import '../core/brand.dart';
 import '../core/state.dart';
 import '../core/theme.dart';
 import '../core/ui.dart';
 
-/// Shown while the session is checked. It holds the same artwork as the native launch screen.
+/// The opening: the signature is written while the session is checked.
 class StartPage extends ConsumerWidget {
   const StartPage({super.key});
 
@@ -33,7 +34,7 @@ class StartPage extends ConsumerWidget {
                   ),
                 ),
               )
-            : Image.asset('assets/images/mark-gold.png', width: 120, semanticLabel: 'Sterzo Automobili'),
+            : const SignatureMark(),
       ),
     );
   }

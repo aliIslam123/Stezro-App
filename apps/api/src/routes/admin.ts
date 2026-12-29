@@ -5,11 +5,13 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { requireRole } from "../lib/auth.js";
-import { createNotification, recordAuditLog } from "../lib/audit.js";
+import { createNotification, recordAuditLog, resolveActions } from "../lib/audit.js";
 import { fail, notFound } from "../lib/errors.js";
 import { assertOwnUpload, fileUrl } from "../lib/files.js";
 import { coverageState, eventTiming, recordMileage, syncPulse } from "../lib/ownership.js";
+import { dispatch, lastRun, messageAudience, tick, type MessagePayload } from "../lib/schedule.js";
 import { getSettings, saveSettings } from "../lib/settings.js";
+import { hhmm } from "../lib/slots.js";
 import { reference } from "../lib/reference.js";
 import { USERNAME_PATTERN } from "./auth.js";
 
@@ -36,7 +38,7 @@ async function assertFree(fields: { username?: string; email?: string; phone?: s
   if (taken) fail(409, "ACCOUNT_EXISTS", "Username, email or phone is already in use", "اسم المستخدم أو البريد أو الهاتف مستخدم بالفعل");
 }
 
-/** Ends any current ownership, then starts the new one. Records stay with the vehicle. */
+/** The First Chapter counts from a real handover, so it never carries over from an earlier owner. Ends any current ownership, then starts the new one. Records stay with the vehicle. */
 async function startOwnership(tx: Prisma.TransactionClient, vehicleId: string, customerId: string, handoverAt?: Date) {
   const current = await tx.vehicleOwnership.findFirst({ where: { vehicleId, ownershipStatus: "ACTIVE" } });
   if (current?.customerId === customerId) {
@@ -47,10 +49,14 @@ async function startOwnership(tx: Prisma.TransactionClient, vehicleId: string, c
     where: { vehicleId, ownershipStatus: "ACTIVE" },
     data: { ownershipStatus: "TRANSFERRED", unlinkedAt: now },
   });
+  // The previous owner's reminders and waiting messages end here, and the new owner never sees them.
+  if (current) await tx.personalReminder.updateMany({ where: { ownershipId: current.id, status: "ACTIVE" }, data: { status: "STOPPED" } });
+  await tx.scheduledNotification.updateMany({ where: { vehicleId, status: "QUEUED" }, data: { status: "CANCELLED" } });
+  await tx.notification.updateMany({ where: { vehicleId, isAction: true, resolvedAt: null }, data: { resolvedAt: now } });
   await tx.vehicleOwnership.create({ data: { vehicleId, customerId, linkedAt: handoverAt ?? now } });
   await tx.vehicle.update({
     where: { id: vehicleId },
-    data: { status: "ACTIVE", listingStatus: "SOLD", ...(handoverAt ? { signatureHandoverAt: handoverAt } : {}) },
+    data: { status: "ACTIVE", listingStatus: "SOLD", signatureHandoverAt: handoverAt ?? null },
   });
 }
 
@@ -61,8 +67,15 @@ export async function adminRoutes(app: FastifyInstance) {
 
   // ---------- Overview ----------
 
-  app.get("/admin/overview", admin, async () => {
-    const [customers, vehicles, partners, records, mileage, invoices, support, bookings, roadside, products, cases] = await Promise.all([
+  app.get("/admin/overview", admin, async (request) => {
+    const { staffRole } = await prisma.user.findUniqueOrThrow({ where: { id: request.user.userId }, select: { staffRole: true } });
+    const articles = await prisma.ownersEditionArticle.findMany({ where: { status: { in: ["REVIEW", "APPROVED"] } }, orderBy: { updatedAt: "asc" }, take: 30 });
+    const articleTasks = articles.map((a) => ({
+      kind: "ARTICLE", id: a.id, title: a.status === "REVIEW" ? `Review article: ${a.title}` : `Publish article: ${a.title}`,
+      titleAr: a.status === "REVIEW" ? `مراجعة مقال: ${a.titleAr ?? a.title}` : `نشر مقال: ${a.titleAr ?? a.title}`, about: "", href: `/content?id=${a.id}`, createdAt: a.updatedAt,
+    }));
+    if (staffRole === "CONTENT") return { customers: null, vehicles: null, partners: null, openCases: null, openRoadside: null, pendingInvoices: null, tasks: articleTasks };
+    const [customers, vehicles, partners, records, mileage, invoices, support, bookings, roadside, products, cases, issues, failed] = await Promise.all([
       prisma.customer.count(),
       prisma.vehicle.count(),
       prisma.partner.count({ where: { status: "ACTIVE" } }),
@@ -95,12 +108,16 @@ export async function adminRoutes(app: FastifyInstance) {
       }),
       prisma.productRequest.findMany({ where: { status: "REQUESTED", partnerId: null }, include: { vehicle: vehicleLabel }, take: 30 }),
       prisma.transactionCase.count({ where: { status: { notIn: ["CLOSED", "HANDED_OVER"] } } }),
+      prisma.issueReport.findMany({ where: { status: { in: ["SUBMITTED", "IN_REVIEW"] } }, include: { customer: { include: { user: { select: { name: true } } } } }, orderBy: { createdAt: "asc" }, take: 30 }),
+      prisma.scheduledNotification.count({ where: { status: "FAILED" } }),
     ]);
     const task = (kind: string, id: string, title: string, titleAr: string, about: string, href: string, createdAt: Date) => ({
       kind, id, title, titleAr, about, href, createdAt,
     });
     const car = (v: { sterzoId: string; make: string; model: string }) => `${v.sterzoId} · ${v.make} ${v.model}`;
     const tasks = [
+      ...(failed ? [task("SCHEDULE", "failed", `${failed} scheduled message${failed === 1 ? "" : "s"} could not be sent`, `${failed} رسالة مجدولة لم تُرسل`, "", "/notifications?tab=scheduled", new Date())] : []),
+      ...issues.map((i) => task("ISSUE", i.id, `Issue reported: ${i.jobLabel}`, `بلاغ عن مشكلة: ${i.jobLabelAr ?? i.jobLabel}`, i.customer.user.name, `/access?tab=issues&id=${i.id}`, i.createdAt)),
       ...roadside.map((r) => task("ROADSIDE", r.id, `Roadside in progress · ${r.partner.businessName}`, `مساعدة طريق جارية · ${r.partner.businessName}`, car(r.vehicle), `/access?tab=roadside&id=${r.id}`, r.createdAt)),
       ...support.map((s) => task("SUPPORT", s.id, ...(SUPPORT_TITLES[s.type] ?? SUPPORT_TITLES.SUPPORT), s.user?.name ?? s.username ?? s.reference, `/customers?tab=requests&id=${s.id}`, s.createdAt)),
       ...mileage.map((m) => task("MILEAGE", m.id, `Review mileage ${m.value.toLocaleString("en")} km`, `مراجعة قراءة ${m.value.toLocaleString("en")} كم`, car(m.vehicle), `/logbook?tab=mileage&id=${m.id}`, m.recordedAt)),
@@ -108,6 +125,7 @@ export async function adminRoutes(app: FastifyInstance) {
       ...invoices.map((i) => task("INVOICE", i.id, `Review invoice ${i.invoiceNumber}`, `مراجعة فاتورة ${i.invoiceNumber}`, car(i.vehicle), `/invoices?id=${i.id}`, i.createdAt)),
       ...products.map((p) => task("PRODUCT", p.id, `Route part request: ${p.itemName}`, `توجيه طلب قطعة: ${p.itemName}`, car(p.vehicle), `/access?tab=products&id=${p.id}`, p.createdAt)),
       ...bookings.map((b) => task("BOOKING", b.id, `Partner has not replied · ${b.partner.businessName}`, `الشريك لم يرد · ${b.partner.businessName}`, car(b.vehicle), `/access?id=${b.id}`, b.createdAt)),
+      ...articleTasks,
     ];
     return { customers, vehicles, partners, openCases: cases, openRoadside: roadside.length, pendingInvoices: invoices.length, tasks };
   });
@@ -453,12 +471,14 @@ export async function adminRoutes(app: FastifyInstance) {
         providerName: z.string().trim().min(2).max(120).default("Sterzo"),
         notes: z.string().trim().max(1000).optional(),
         documentPath: z.string().optional(),
+        serviceKey: z.string().max(40).nullable().optional(),
       })
       .parse(request.body);
     assertOwnUpload(body.documentPath, request.user.userId);
     const record = await prisma.logbookRecord.create({
       data: { ...body, sourceType: "STERZO", verificationStatus: "VERIFIED", reviewedById: request.user.userId, reviewedAt: new Date() },
     });
+    await syncPulse(body.vehicleId);
     await log(request.user.userId, "RECORD_ADDED", "LogbookRecord", record.id, { recordType: body.recordType, vehicleId: body.vehicleId });
     return reply.code(201).send({ id: record.id });
   });
@@ -469,6 +489,7 @@ export async function adminRoutes(app: FastifyInstance) {
       .object({
         verificationStatus: z.enum(["UNDER_REVIEW", "VERIFIED", "NEEDS_UPDATE", "REJECTED"]),
         reviewerNotes: z.string().trim().max(500).optional(),
+        serviceKey: z.string().max(40).nullable().optional(),
       })
       .refine((b) => !["NEEDS_UPDATE", "REJECTED"].includes(b.verificationStatus) || b.reviewerNotes, {
         message: "Write a reason for the owner",
@@ -481,6 +502,16 @@ export async function adminRoutes(app: FastifyInstance) {
       data: { ...body, reviewedById: request.user.userId, reviewedAt: new Date() },
       include: { customer: true },
     });
+    // Evidence that is not accepted cannot close a reminder or set the next one.
+    if (body.verificationStatus === "REJECTED" && id.startsWith("rec_booking:")) {
+      const job = id.slice(4);
+      const booking = await prisma.booking.findUnique({ where: { id: job.slice(8) }, select: { maintenanceEventId: true } });
+      if (booking?.maintenanceEventId) {
+        await prisma.maintenanceEvent.updateMany({ where: { id: booking.maintenanceEventId, status: "COMPLETED" }, data: { status: "UPCOMING", completedAt: null } });
+      }
+      await prisma.maintenanceEvent.updateMany({ where: { id: `next_${job}`, status: { in: ["UPCOMING", "ACTION_REQUIRED"] } }, data: { status: "DISMISSED" } });
+    }
+    await syncPulse(record.vehicleId);
     await log(request.user.userId, `RECORD_${body.verificationStatus}`, "LogbookRecord", id, body, { verificationStatus: before.verificationStatus });
     const copy: Record<string, [string, string]> = {
       VERIFIED: ["Record verified", "تم اعتماد السجل"],
@@ -497,6 +528,8 @@ export async function adminRoutes(app: FastifyInstance) {
         bodyAr: body.reviewerNotes || record.recordType,
         deepLink: `/logbook/record/${id}`,
         referenceId: id,
+        vehicleId: record.vehicleId,
+        isAction: body.verificationStatus === "NEEDS_UPDATE",
       });
     }
     return { success: true };
@@ -553,6 +586,7 @@ export async function adminRoutes(app: FastifyInstance) {
     titleAr: z.string().trim().max(100).nullable().optional(),
     description: z.string().trim().max(500).nullable().optional(),
     descriptionAr: z.string().trim().max(500).nullable().optional(),
+    reason: z.string().trim().min(3, "Write where this comes from").max(300),
     dueDate: optionalDate,
     dueMileage: z.number().int().min(0).nullable().optional(),
     intervalStartMileage: z.number().int().min(0).nullable().optional(),
@@ -561,7 +595,7 @@ export async function adminRoutes(app: FastifyInstance) {
 
   app.post("/admin/events", admin, async (request, reply) => {
     const body = eventBody.extend({ vehicleId: z.string() }).parse(request.body);
-    const event = await prisma.maintenanceEvent.create({ data: { ...body, systemType: "CALENDAR" } });
+    const event = await prisma.maintenanceEvent.create({ data: { ...body, systemType: "CALENDAR", source: "ADMIN", createdById: request.user.userId } });
     await syncPulse(body.vehicleId);
     await log(request.user.userId, "EVENT_CREATED", "MaintenanceEvent", event.id, body);
     return reply.code(201).send({ id: event.id });
@@ -574,6 +608,7 @@ export async function adminRoutes(app: FastifyInstance) {
       where: { id },
       data: { ...body, ...(body.status === "COMPLETED" ? { completedAt: new Date() } : {}) },
     });
+    if (body.status && body.status !== "UPCOMING") await resolveActions(id);
     await syncPulse(event.vehicleId);
     await log(request.user.userId, "EVENT_UPDATED", "MaintenanceEvent", id, body);
     return { success: true };
@@ -644,13 +679,19 @@ export async function adminRoutes(app: FastifyInstance) {
     yearTo: z.number().int().nullable().optional(),
     sourceNote: z.string().trim().max(500).nullable().optional(),
     reviewedBy: z.string().trim().max(120).nullable().optional(),
-    status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
+    isTechnical: z.boolean().optional(),
+    status: z.enum(["DRAFT", "REVIEW", "APPROVED", "PUBLISHED", "ARCHIVED"]).optional(),
     displayOrder: z.number().int().optional(),
   });
 
-  const assertPublishable = (a: { status?: string; sourceNote?: string | null; reviewedBy?: string | null }) => {
-    if (a.status === "PUBLISHED" && (!a.sourceNote || !a.reviewedBy)) {
-      fail(400, "REVIEW_REQUIRED", "Add the source and the reviewer before publishing", "أضف المصدر واسم المراجع قبل النشر");
+  /** Technical advice is approved by a named specialist first, then published. General guidance needs only its source. */
+  const assertPublishable = (a: { status?: string; sourceNote?: string | null; reviewedBy?: string | null; isTechnical?: boolean }, before = "DRAFT") => {
+    if (!["APPROVED", "PUBLISHED"].includes(a.status ?? "")) return;
+    if (!a.sourceNote || (a.isTechnical !== false && !a.reviewedBy)) {
+      fail(400, "REVIEW_REQUIRED", "Add the source and the specialist who reviewed it", "أضف المصدر واسم المتخصص الذي راجعه");
+    }
+    if (a.status === "PUBLISHED" && a.isTechnical !== false && !["APPROVED", "PUBLISHED"].includes(before)) {
+      fail(400, "APPROVAL_REQUIRED", "Approve the technical article first, then publish it", "اعتمد المقال الفني أولًا ثم انشره");
     }
   };
 
@@ -668,7 +709,12 @@ export async function adminRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string };
     const { blocks, ...body } = articleBody.partial().parse(request.body);
     const before = (await prisma.ownersEditionArticle.findUnique({ where: { id } })) ?? notFound("Article");
-    assertPublishable({ ...before, ...body });
+    const changed = blocks && JSON.stringify(blocks) !== before.blocksJson;
+    // New words on an approved technical article need a new look.
+    if (changed && before.isTechnical && body.isTechnical !== false && before.status === "APPROVED" && body.status === "PUBLISHED") {
+      fail(400, "APPROVAL_REQUIRED", "The text changed. Approve it again before publishing", "تغير النص. اعتمده مرة أخرى قبل النشر");
+    }
+    assertPublishable({ ...before, ...body }, before.status);
     await prisma.ownersEditionArticle.update({
       where: { id },
       data: { ...body, ...(blocks ? { blocksJson: JSON.stringify(blocks) } : {}), ...(body.reviewedBy ? { reviewedAt: new Date() } : {}) },
@@ -763,6 +809,7 @@ export async function adminRoutes(app: FastifyInstance) {
       bodyAr: `${r.reference} · ${r.itemName}`,
       deepLink: `/products?id=${id}`,
       referenceId: id,
+      isAction: true,
     });
     await log(request.user.userId, "PART_REQUEST_ROUTED", "ProductRequest", id, { partnerId });
     return { success: true };
@@ -852,6 +899,9 @@ export async function adminRoutes(app: FastifyInstance) {
       .object({
         privilegesEnabled: z.boolean(),
         firstChapterDays: z.number().int().min(1).max(730),
+        bookingReminderHours: z.array(z.number().int().min(1).max(168)).max(4).transform((h) => [...new Set(h)].sort((a, b) => b - a)),
+        quietFrom: z.string().regex(hhmm),
+        quietTo: z.string().regex(hhmm),
         supportPhone: text, supportWhatsapp: text, supportEmail: text,
         privacyPolicy: text, privacyPolicyAr: text, termsOfUse: text, termsOfUseAr: text,
       })
@@ -906,40 +956,183 @@ export async function adminRoutes(app: FastifyInstance) {
     return { items };
   });
 
+  const messageBody = z
+    .object({
+      audience: z.enum(["ONE", "CUSTOMERS", "PARTNERS"]),
+      userId: z.string().optional(),
+      make: z.string().trim().max(40).optional(),
+      // Critical is only for real emergencies, and those come from the job itself, not from a typed message.
+      priority: z.union([z.literal(2), z.literal(3), z.literal(4)]).default(3),
+      title: z.string().trim().min(2).max(100),
+      titleAr: z.string().trim().max(100).optional(),
+      body: z.string().trim().min(2).max(500),
+      bodyAr: z.string().trim().max(500).optional(),
+      deepLink: z.string().trim().regex(/^\/[\w/:-]*$/, "Choose a page inside the app").max(120).optional(),
+      sendAt: z.coerce.date().optional(),
+    })
+    .refine((b) => b.audience !== "ONE" || b.userId, { message: "Choose who receives it", path: ["userId"] });
+
+  /** Who would get it if it were sent now. */
+  app.post("/admin/notifications/preview", admin, async (request) => {
+    const body = z.object({ audience: z.enum(["ONE", "CUSTOMERS", "PARTNERS"]), userId: z.string().optional(), make: z.string().optional() }).parse(request.body);
+    const users = await messageAudience(body);
+    return { count: users.length, names: users.slice(0, 8).map((u) => u.name) };
+  });
+
   app.post("/admin/notifications", admin, async (request, reply) => {
-    const { audience, userId, ...body } = z
-      .object({
-        audience: z.enum(["ONE", "CUSTOMERS", "PARTNERS"]),
-        userId: z.string().optional(),
-        title: z.string().trim().min(2).max(100),
-        titleAr: z.string().trim().max(100).optional(),
-        body: z.string().trim().min(2).max(500),
-        bodyAr: z.string().trim().max(500).optional(),
-      })
-      .refine((b) => b.audience !== "ONE" || b.userId, { message: "Choose who receives it", path: ["userId"] })
-      .parse(request.body);
-    const users = await prisma.user.findMany({
-      where: audience === "ONE" ? { id: userId } : { accountType: audience === "CUSTOMERS" ? "CUSTOMER" : "PARTNER", status: "ACTIVE" },
-      select: { id: true },
+    const { sendAt, ...payload } = messageBody.parse(request.body);
+    const now = new Date();
+    if (sendAt && sendAt < now) fail(400, "PAST_DATE", "Choose a time in the future", "اختر وقتًا قادمًا");
+    const users = await messageAudience(payload);
+    if (users.length === 0) fail(400, "EMPTY_AUDIENCE", "Nobody matches this audience", "لا يوجد أحد في هذه الفئة");
+    const key = reference("MSG", 10);
+    const job = await prisma.scheduledNotification.create({
+      data: { source: "MESSAGE", sourceId: key, dedupeKey: key, sendAt: sendAt ?? now, payload: JSON.stringify(payload satisfies MessagePayload), createdById: request.user.userId },
     });
-    for (const u of users) await createNotification({ ...body, userId: u.id, type: "STERZO_MESSAGE" });
-    await log(request.user.userId, "MESSAGE_SENT", "Notification", audience, { ...body, recipients: users.length });
-    return reply.code(201).send({ recipients: users.length });
+    await log(request.user.userId, sendAt ? "MESSAGE_SCHEDULED" : "MESSAGE_SENT", "ScheduledNotification", job.id, { ...payload, sendAt, recipients: users.length });
+    const status = sendAt ? "QUEUED" : await dispatch(job, now);
+    return reply.code(201).send({ id: job.id, status, recipients: users.length });
+  });
+
+  /** Everything the schedule sent, will send or could not send. */
+  app.get("/admin/schedule", admin, async () => {
+    const [rows, last] = await Promise.all([
+      prisma.scheduledNotification.findMany({ orderBy: [{ updatedAt: "desc" }], take: 200 }),
+      lastRun(),
+    ]);
+    const users = await prisma.user.findMany({ where: { id: { in: rows.flatMap((r) => (r.userId ? [r.userId] : [])) } }, select: { id: true, name: true } });
+    const names = new Map(users.map((u) => [u.id, u.name]));
+    return {
+      last,
+      items: rows.map(({ payload, ...r }) => {
+        const p = JSON.parse(payload) as Partial<MessagePayload> & { hours?: number };
+        // A personal reminder is the owner's own business: staff see that it ran, not what it says.
+        return {
+          ...r,
+          title: r.source === "MESSAGE" ? p.title : null,
+          titleAr: r.source === "MESSAGE" ? p.titleAr : null,
+          body: r.source === "MESSAGE" ? p.body : null,
+          audience: p.audience ?? null,
+          hours: p.hours ?? null,
+          recipientName: r.userId ? (names.get(r.userId) ?? null) : null,
+        };
+      }),
+    };
+  });
+
+  app.post("/admin/schedule/:id/cancel", admin, async (request) => {
+    const { id } = request.params as { id: string };
+    const done = await prisma.scheduledNotification.updateMany({ where: { id, source: "MESSAGE", status: "QUEUED" }, data: { status: "CANCELLED" } });
+    if (done.count === 0) fail(409, "ALREADY_SENT", "This message was already sent or cancelled", "تم إرسال هذه الرسالة أو إلغاؤها بالفعل");
+    await log(request.user.userId, "MESSAGE_CANCELLED", "ScheduledNotification", id);
+    return { success: true };
+  });
+
+  app.post("/admin/schedule/:id/retry", admin, async (request) => {
+    const { id } = request.params as { id: string };
+    const done = await prisma.scheduledNotification.updateMany({ where: { id, status: "FAILED" }, data: { status: "QUEUED", attempts: 0, sendAt: new Date() } });
+    if (done.count === 0) fail(409, "NOT_FAILED", "Only a failed message can be sent again", "يمكن إعادة إرسال الرسائل الفاشلة فقط");
+    await log(request.user.userId, "MESSAGE_RETRIED", "ScheduledNotification", id);
+    return { status: await dispatch(await prisma.scheduledNotification.findUniqueOrThrow({ where: { id } })) };
+  });
+
+  app.post("/admin/schedule/run", admin, async (request) => {
+    const run = await tick();
+    await log(request.user.userId, "SCHEDULE_RUN", "ScheduledNotification", "all", run);
+    return run;
+  });
+
+  // ---------- Maintenance rules ----------
+
+  const ruleBody = z.object({
+    title: z.string().trim().min(2).max(100),
+    titleAr: z.string().trim().max(100).nullable().optional(),
+    make: z.string().trim().min(2).max(40),
+    model: z.string().trim().max(60).nullable().optional(),
+    yearFrom: z.number().int().min(1950).max(2100).nullable().optional(),
+    yearTo: z.number().int().min(1950).max(2100).nullable().optional(),
+    engine: z.string().trim().max(60).nullable().optional(),
+    serviceKey: z.string().trim().min(2).max(40),
+    intervalKm: z.number().int().min(500).max(300_000).nullable().optional(),
+    intervalMonths: z.number().int().min(1).max(120).nullable().optional(),
+    noticeKm: z.number().int().min(0).max(10_000).default(500),
+    noticeDays: z.number().int().min(0).max(120).default(14),
+    source: z.string().trim().min(3, "Write where the interval comes from").max(300),
+  }).refine((r) => r.intervalKm || r.intervalMonths, { message: "Enter kilometres, months or both", path: ["intervalKm"] });
+
+  const vehiclesFor = (make: string) => prisma.vehicle.findMany({ where: { make: { equals: make, mode: "insensitive" }, ownerships: { some: { ownershipStatus: "ACTIVE" } } }, select: { id: true } });
+  const recalculate = async (make: string) => {
+    for (const v of await vehiclesFor(make)) await syncPulse(v.id);
+  };
+
+  app.get("/admin/rules", admin, async () => {
+    const [items, services, events, last] = await Promise.all([
+      prisma.maintenanceRule.findMany({ orderBy: [{ status: "asc" }, { make: "asc" }, { title: "asc" }] }),
+      prisma.serviceCatalog.findMany({ where: { createsRecord: true, routeKey: { not: null } }, select: { routeKey: true, name: true, nameAr: true }, orderBy: { displayOrder: "asc" } }),
+      prisma.maintenanceEvent.groupBy({ by: ["ruleId"], where: { ruleId: { not: null }, status: { in: ["UPCOMING", "ACTION_REQUIRED"] } }, _count: true }),
+      lastRun(),
+    ]);
+    const open = new Map(events.map((e) => [e.ruleId, e._count]));
+    return { items: items.map((r) => ({ ...r, openEvents: open.get(r.id) ?? 0 })), services, last };
+  });
+
+  app.post("/admin/rules", admin, async (request, reply) => {
+    const rule = await prisma.maintenanceRule.create({ data: ruleBody.parse(request.body) });
+    await log(request.user.userId, "RULE_CREATED", "MaintenanceRule", rule.id, rule);
+    return reply.code(201).send({ id: rule.id });
+  });
+
+  /** Editing an approved rule makes a new version that waits for approval again. */
+  app.put("/admin/rules/:id", admin, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = ruleBody.parse(request.body);
+    const before = (await prisma.maintenanceRule.findUnique({ where: { id } })) ?? notFound("Rule");
+    await prisma.maintenanceRule.update({
+      where: { id },
+      data: { ...body, status: "DRAFT", approvedAt: null, approvedById: null, version: before.status === "DRAFT" ? before.version : before.version + 1 },
+    });
+    await log(request.user.userId, "RULE_UPDATED", "MaintenanceRule", id, body, before);
+    if (before.status === "APPROVED") await recalculate(before.make);
+    return { success: true };
+  });
+
+  app.post("/admin/rules/:id/status", admin, async (request) => {
+    const { id } = request.params as { id: string };
+    const { status } = z.object({ status: z.enum(["APPROVED", "RETIRED"]) }).parse(request.body);
+    const rule = await prisma.maintenanceRule.update({
+      where: { id },
+      data: { status, ...(status === "APPROVED" ? { approvedAt: new Date(), approvedById: request.user.userId } : {}) },
+    });
+    await recalculate(rule.make);
+    await log(request.user.userId, `RULE_${status}`, "MaintenanceRule", id, { version: rule.version });
+    return { success: true, vehicles: (await vehiclesFor(rule.make)).length };
   });
 
   // ---------- Staff & audit ----------
 
+  const staffRole = z.enum(["FULL", "OPERATIONS", "CONTENT"]).default("OPERATIONS");
+
   app.get("/admin/staff", admin, async () => ({
     items: await prisma.user.findMany({
       where: { accountType: "ADMIN" },
-      select: { id: true, name: true, username: true, email: true, status: true, mustChangePassword: true, createdAt: true },
+      select: { id: true, name: true, username: true, email: true, status: true, staffRole: true, mustChangePassword: true, createdAt: true },
       orderBy: { createdAt: "asc" },
     }),
   }));
 
+  app.patch("/admin/staff/:id", admin, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = z.object({ staffRole }).parse(request.body);
+    if (id === request.user.userId) fail(400, "CANNOT_CHANGE_SELF", "Another admin must change your role", "يجب أن يغير دورك مدير آخر");
+    const done = await prisma.user.updateMany({ where: { id, accountType: "ADMIN" }, data: body });
+    if (done.count === 0) notFound("Staff member");
+    await log(request.user.userId, "STAFF_ROLE_CHANGED", "User", id, body);
+    return { success: true };
+  });
+
   app.post("/admin/staff", admin, async (request, reply) => {
     const body = z
-      .object({ name: z.string().trim().min(2).max(80), username, email: z.string().email().toLowerCase().optional(), password: temporaryPassword })
+      .object({ name: z.string().trim().min(2).max(80), username, email: z.string().email().toLowerCase().optional(), password: temporaryPassword, staffRole })
       .parse(request.body);
     await assertFree(body);
     const { password, ...fields } = body;

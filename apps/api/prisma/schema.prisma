@@ -26,6 +26,7 @@ model User {
   preferredTheme     String    @default("dark") // dark | light | system
   preferredLocale    String    @default("en") // en | ar
   pushEnabled        Boolean   @default(true)
+  staffRole          String    @default("FULL") // admins only: FULL | OPERATIONS | CONTENT
   createdAt          DateTime  @default(now())
   updatedAt          DateTime  @updatedAt
 
@@ -68,6 +69,9 @@ model Customer {
   productRequests  ProductRequest[]
   accidentReports  AccidentReport[]
   cases            TransactionCase[]
+  reminders        PersonalReminder[]
+  feedback         ServiceFeedback[]
+  issues           IssueReport[]
 }
 
 model Partner {
@@ -99,6 +103,8 @@ model Partner {
   products          Product[]
   productRequests   ProductRequest[]
   redemptions       Redemption[]
+  feedback          ServiceFeedback[]
+  issues            IssueReport[]
 }
 
 model PartnerBranch {
@@ -146,6 +152,7 @@ model Vehicle {
   listingStatus          String    @default("NONE") // NONE | DRAFT | AVAILABLE | RESERVED | SOLD
   listPriceEgp           Float?
   signatureHandoverAt    DateTime?
+  pulseSyncedAt          DateTime?
   status                 String    @default("UNACTIVATED") // UNACTIVATED | ACTIVE | IN_SERVICE | ARCHIVED
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
@@ -163,6 +170,7 @@ model Vehicle {
   productRequests   ProductRequest[]
   accidentReports   AccidentReport[]
   cases             TransactionCase[]
+  reminders         PersonalReminder[]
 }
 
 model VehicleOwnership {
@@ -218,6 +226,7 @@ model LogbookRecord {
   customerId         String?
   chapter            String    @default("08_RECORDS")
   recordType         String
+  serviceKey         String? // catalog routeKey, so a verified service restarts the matching rule
   recordDate         DateTime
   mileage            Int
   providerName       String
@@ -248,9 +257,18 @@ model MaintenanceEvent {
   descriptionAr        String?
   intervalStartMileage Int?
   serviceCategory      String? // optional related Access route
+  serviceKey           String?
+  source               String    @default("AUTO") // AUTO | PARTNER | ADMIN
+  reason               String? // where this comes from, in words the owner can read
+  reasonAr             String?
+  ruleId               String?
+  ruleVersion          Int?
+  noticeKm             Int?
+  noticeDays           Int?
+  createdById          String?
   dueDate              DateTime?
   dueMileage           Int?
-  status               String    @default("UPCOMING") // UPCOMING | ACTION_REQUIRED | COMPLETED | DISMISSED
+  status               String    @default("UPCOMING") // UPCOMING | ACTION_REQUIRED | COMPLETED | DISMISSED | WITHDRAWN
   completedAt          DateTime?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
@@ -288,6 +306,8 @@ model PartnerService {
   includedKm      Float?
   perKmEgp        Float?
   instantBooking  Boolean @default(false)
+  durationMinutes Int? // stated by the partner
+  preparation     String? // what the owner should do or bring
   compatibleMakes String  @default("") // comma separated, empty = any
   notes           String?
   activeStatus    Boolean @default(true)
@@ -374,6 +394,11 @@ model Booking {
   completedAt        DateTime?
   finalAmountEgp     Float?
   completionSummary  String?
+  preparation        String?
+  expectedMinutes    Int?
+  delayMinutes       Int?
+  delayNote          String?
+  delayedAt          DateTime?
   preferredDate      String
   preferredTime      String
   suggestedDate      String?
@@ -392,6 +417,7 @@ model Booking {
   slot          BookingSlot?           @relation(fields: [slotId], references: [id], onDelete: SetNull)
   statusHistory BookingStatusHistory[]
   quotation     Quotation?
+  workQuotes    WorkQuote[]
   invoices      Invoice[]
 
   @@index([customerId, status])
@@ -423,6 +449,28 @@ model Quotation {
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   partner Partner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+}
+
+// Extra work found during a job. Each version is kept; only the customer's yes changes the price.
+model WorkQuote {
+  id            String    @id @default(cuid())
+  bookingId     String
+  version       Int
+  reason        String
+  originalEgp   Float
+  additionalEgp Float
+  totalEgp      Float
+  photoPath     String?
+  expiresAt     DateTime
+  status        String    @default("PENDING") // PENDING | APPROVED | DECLINED | SUPERSEDED | WITHDRAWN
+  respondedAt   DateTime?
+  respondedById String?
+  consentNote   String? // how the customer agreed, when Sterzo recorded it
+  createdAt     DateTime  @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, version])
 }
 
 model Invoice {
@@ -595,12 +643,152 @@ model Notification {
   bodyAr      String?
   deepLink    String?
   referenceId String?
+  vehicleId   String?
+  priority    Int       @default(3) // 1 critical | 2 action required | 3 update | 4 information
+  isAction    Boolean   @default(false)
+  resolvedAt  DateTime? // the task behind it is done, which is not the same as read
+  alertedAt   DateTime? // handed to the phone
   readAt      DateTime?
   createdAt   DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+  @@index([userId, referenceId])
+}
+
+// Everything that must be sent later. A server job sends it even when no app is open.
+model ScheduledNotification {
+  id          String    @id @default(cuid())
+  source      String // BOOKING | REMINDER | MESSAGE
+  sourceId    String
+  userId      String? // null for a message with an audience
+  vehicleId   String?
+  dedupeKey   String    @unique
+  sendAt      DateTime
+  payload     String    @default("{}")
+  status      String    @default("QUEUED") // QUEUED | SENT | CANCELLED | SKIPPED | FAILED
+  attempts    Int       @default(0)
+  lastError   String?
+  recipients  Int       @default(0)
+  createdById String?
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status, sendAt])
+  @@index([source, sourceId])
+}
+
+// The owner's own reminder. Private, and never a service record.
+model PersonalReminder {
+  id             String    @id @default(cuid())
+  customerId     String
+  vehicleId      String
+  ownershipId    String
+  title          String
+  notes          String?
+  localDate      String // first occurrence, YYYY-MM-DD
+  localTime      String // HH:mm
+  timezone       String    @default("Africa/Cairo")
+  leadMinutes    Int       @default(60)
+  recurrence     String    @default("NONE") // NONE | DAILY | WEEKLY | MONTHLY
+  occurrence     Int       @default(0)
+  dueAt          DateTime
+  snoozedUntil   DateTime?
+  revision       Int       @default(1)
+  status         String    @default("ACTIVE") // ACTIVE | DONE | CANCELLED | STOPPED
+  lastDoneAt     DateTime?
+  idempotencyKey String?   @unique
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  vehicle  Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, vehicleId, status])
+}
+
+// A maintenance interval with a named source. Only an approved rule creates events.
+model MaintenanceRule {
+  id             String    @id @default(cuid())
+  title          String
+  titleAr        String?
+  make           String
+  model          String?
+  yearFrom       Int?
+  yearTo         Int?
+  engine         String?
+  serviceKey     String // catalog routeKey that restarts the cycle
+  intervalKm     Int?
+  intervalMonths Int?
+  noticeKm       Int       @default(500)
+  noticeDays     Int       @default(14)
+  source         String
+  version        Int       @default(1)
+  status         String    @default("DRAFT") // DRAFT | APPROVED | RETIRED
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, make])
+}
+
+// Private: only Sterzo reads it.
+model ServiceFeedback {
+  id         String   @id @default(cuid())
+  jobKey     String   @unique // booking:<id> | roadside:<id> | product:<id>
+  customerId String
+  partnerId  String?
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  partner  Partner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+}
+
+model IssueReport {
+  id                String    @id @default(cuid())
+  reference         String    @unique
+  idempotencyKey    String?   @unique
+  jobKey            String
+  jobLabel          String
+  jobLabelAr        String?
+  customerId        String
+  partnerId         String?
+  category          String // QUALITY | PRICE | DELAY | DAMAGE | BEHAVIOUR | OTHER
+  description       String
+  photosJson        String    @default("[]")
+  status            String    @default("SUBMITTED") // SUBMITTED | IN_REVIEW | AWAITING_INFO | RESOLVED | CLOSED
+  assignedToId      String?
+  sharedWithPartner Boolean   @default(false)
+  closedAt          DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  partner  Partner?      @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  updates  IssueUpdate[]
+
+  @@index([status, createdAt])
+  @@index([jobKey])
+}
+
+model IssueUpdate {
+  id         String   @id @default(cuid())
+  issueId    String
+  authorRole String // CUSTOMER | PARTNER | ADMIN
+  authorId   String
+  authorName String
+  status     String?
+  message    String?
+  internal   Boolean  @default(false) // staff only
+  createdAt  DateTime @default(now())
+
+  issue IssueReport @relation(fields: [issueId], references: [id], onDelete: Cascade)
 }
 
 model AuditLog {
@@ -680,7 +868,8 @@ model OwnersEditionArticle {
   sourceNote   String?
   reviewedBy   String?
   reviewedAt   DateTime?
-  status       String    @default("DRAFT") // DRAFT | PUBLISHED | ARCHIVED
+  isTechnical  Boolean   @default(true) // needs a named specialist before it is published
+  status       String    @default("DRAFT") // DRAFT | REVIEW | APPROVED | PUBLISHED | ARCHIVED
   displayOrder Int       @default(0)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt

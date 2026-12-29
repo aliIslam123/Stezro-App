@@ -38,6 +38,12 @@ export default function ServicesPage() {
     ...(roadside
       ? []
       : ([{ name: "instantBooking", label: t("Book instantly", "حجز فوري"), hint: t("The customer picks an open time and the booking is confirmed at once.", "يختار العميل موعدًا متاحًا ويتأكد الحجز فورًا."), type: "check", value: o.instantBooking, show: (v: any) => v.priceModel === "FIXED" }] as Field[])),
+    ...(roadside
+      ? []
+      : ([
+          { name: "durationMinutes", label: t("Usual time (minutes)", "المدة المعتادة (دقيقة)"), type: "number", clears: true, value: o.durationMinutes },
+          { name: "preparation", label: t("What the customer prepares", "ما يجهزه العميل"), clears: true, value: o.preparation, hint: t("It is in their reminder before the visit.", "يظهر في تذكيره قبل الموعد.") },
+        ] as Field[])),
     { name: "compatibleMakes", label: t("Only for these makes", "لهذه الماركات فقط"), blank: true, value: o.compatibleMakes, hint: t("For example: BMW, MINI. Empty means every make.", "مثال: BMW, MINI. اتركه فارغًا لكل الماركات.") },
     { name: "notes", label: t("What it includes", "ما تشمله الخدمة"), type: "textarea", rows: 2, clears: true, value: o.notes },
     { name: "activeStatus", label: t("Offer it to customers", "إتاحتها للعملاء"), type: "check", value: o.activeStatus ?? true },

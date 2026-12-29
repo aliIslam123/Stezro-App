@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ApiError } from "@/ui/api";
 import { ltr, useData, useParam, useUi } from "@/ui/core";
 import { CredentialsDialog, temporaryPassword, type Credentials } from "@/credentials";
 import { Button, Card, Chip, Form, List, Load, Page, send, Tabs, useAsk } from "@/ui/kit";
@@ -16,14 +17,21 @@ export default function SettingsPage() {
   const [dialog, ask] = useAsk();
   const [credentials, setCredentials] = useState<Credentials | null>(null);
 
+  const roles: [string, string][] = [
+    ["FULL", t("Full access", "صلاحية كاملة")],
+    ["OPERATIONS", t("Daily work: no accounts or settings", "الشغل اليومي: بدون الحسابات والإعدادات")],
+    ["CONTENT", t("Articles and photos only", "المقالات والصور فقط")],
+  ];
+  const role = (value?: string) => ({ name: "staffRole", label: t("What they can use", "الصلاحية"), type: "select" as const, required: true, value: value ?? "OPERATIONS", options: roles });
+
   const add = () =>
     ask({
       title: t("Add staff", "إضافة موظف"),
-      text: t("Staff have full access to this dashboard.", "للموظف صلاحية كاملة على هذه اللوحة."),
       fields: [
         { name: "name", label: t("Name", "الاسم"), required: true },
         { name: "username", label: t("Username", "اسم المستخدم"), required: true, latin: true },
         { name: "email", label: t("Email", "البريد الإلكتروني"), latin: true },
+        role(),
         { name: "password", label: t("Temporary password", "كلمة مرور مؤقتة"), value: temporaryPassword(), required: true, latin: true },
       ],
       submit: t("Add staff", "إضافة الموظف"),
@@ -47,7 +55,7 @@ export default function SettingsPage() {
         onChange={(v) => setTab(v === "staff" ? null : v)}
         items={[
           ["staff", t("Staff", "الموظفون")],
-          ["app", t("Contact and policies", "التواصل والسياسات")],
+          ["app", t("App", "التطبيق")],
           ["audit", t("Change history", "سجل التغييرات")],
         ]}
       />
@@ -61,6 +69,7 @@ export default function SettingsPage() {
               columns={[
                 { head: t("Name", "الاسم"), cell: (u) => u.name },
                 { head: t("Username", "اسم المستخدم"), cell: (u) => ltr(u.username) },
+                { head: t("Role", "الصلاحية"), cell: (u) => roles.find(([k]) => k === u.staffRole)?.[1] },
                 { head: t("Since", "منذ"), cell: (u) => date(u.createdAt) },
                 { head: t("Access", "الدخول"), cell: (u) => <Chip tone={u.status !== "ACTIVE" ? "bad" : u.mustChangePassword ? "wait" : "good"}>{u.status !== "ACTIVE" ? t("Suspended", "موقوف") : u.mustChangePassword ? t("Not activated", "لم يُفعّل") : t("Active", "نشط")}</Chip> },
                 {
@@ -70,6 +79,9 @@ export default function SettingsPage() {
                       <span className="text-faint">{t("You", "أنت")}</span>
                     ) : (
                       <span className="flex flex-wrap gap-3">
+                        <Button look="text" onClick={() => ask({ title: t("Change role", "تغيير الصلاحية"), text: u.name, fields: [role(u.staffRole)], submit: t("Save", "حفظ"), run: (b) => send(`/admin/staff/${u.id}`, "PATCH", b) })}>
+                          {t("Change role", "تغيير الصلاحية")}
+                        </Button>
                         <Button
                           look="text"
                           onClick={() =>
@@ -119,6 +131,9 @@ export default function SettingsPage() {
                   { name: "supportPhone", label: t("Support phone", "هاتف الدعم"), value: s.supportPhone, latin: true, half: true, blank: true },
                   { name: "supportWhatsapp", label: t("WhatsApp number", "رقم واتساب"), value: s.supportWhatsapp, latin: true, half: true, blank: true },
                   { name: "supportEmail", label: t("Support email", "بريد الدعم"), value: s.supportEmail, latin: true, blank: true },
+                  { name: "bookingReminderHours", label: t("Remind customers before a booking (hours)", "تذكير العميل قبل الموعد (ساعات)"), value: s.bookingReminderHours.join(", "), latin: true, blank: true, hint: t("Example: 24, 2. Empty stops the reminders.", "مثال: 24, 2. اتركه فارغًا لإيقاف التذكير.") },
+                  { name: "quietFrom", label: t("No routine messages from", "لا رسائل عادية من"), type: "time", required: true, half: true, value: s.quietFrom },
+                  { name: "quietTo", label: t("Until", "حتى"), type: "time", required: true, half: true, value: s.quietTo },
                   { name: "privacyPolicy", label: t("Privacy policy (English)", "سياسة الخصوصية بالإنجليزية"), type: "textarea", rows: 6, value: s.privacyPolicy, blank: true },
                   { name: "privacyPolicyAr", label: t("Privacy policy (Arabic)", "سياسة الخصوصية بالعربية"), type: "textarea", rows: 6, value: s.privacyPolicyAr, blank: true },
                   { name: "termsOfUse", label: t("Terms of use (English)", "شروط الاستخدام بالإنجليزية"), type: "textarea", rows: 6, value: s.termsOfUse, blank: true },
@@ -126,7 +141,9 @@ export default function SettingsPage() {
                 ]}
                 submit={t("Save", "حفظ")}
                 onSubmit={async (b) => {
-                  await send("/admin/settings", "PATCH", b);
+                  const hours = String(b.bookingReminderHours).split(/[,،\s]+/).filter(Boolean).map(Number);
+                  if (hours.some((h) => !Number.isInteger(h))) throw new ApiError("HOURS", "Write the hours as numbers, such as 24, 2.", "اكتب الساعات بالأرقام، مثل 24, 2.");
+                  await send("/admin/settings", "PATCH", { ...b, bookingReminderHours: hours });
                   toast(t("Saved. Customers see it now.", "تم الحفظ. يراها العملاء الآن."));
                 }}
               />

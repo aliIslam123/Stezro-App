@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, LoaderCircle, Paperclip, Search, X } from "lucide-react";
+import { ChevronRight, Paperclip, Search, X } from "lucide-react";
 import { api, ApiError, fileUrl, upload } from "./api";
+import { Loader } from "./brand";
 import { refreshAll, useUi } from "./core";
 
 // ---------- Buttons and chips ----------
@@ -57,7 +58,7 @@ export function Button({
       onClick={onClick && run}
       className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-45 ${looks[look]} ${className}`}
     >
-      {working && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />}
+      {working && <Loader className="h-5" />}
       {children}
     </button>
   );
@@ -92,15 +93,36 @@ export function Page({ title, text, action, children }: { title: string; text?: 
 }
 
 export function Tabs({ items, value, onChange }: { items: [string, string, number?][]; value: string; onChange: (v: string) => void }) {
+  const list = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  // On a phone the row scrolls: the chosen tab comes into view and a fade shows that more tabs follow.
+  useEffect(() => {
+    const el = list.current!;
+    const measure = () => setMore(el.scrollWidth - el.clientWidth - Math.abs(el.scrollLeft) > 8);
+    const tab = el.querySelector<HTMLElement>("[aria-selected=true]");
+    if (tab === el.firstElementChild) el.scrollTo({ left: 0 });
+    else if (tab) {
+      const box = el.getBoundingClientRect();
+      const own = tab.getBoundingClientRect();
+      if (own.left < box.left || own.right > box.right) el.scrollBy({ left: own.left + own.width / 2 - box.left - box.width / 2, behavior: "smooth" });
+    }
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [value, items.length]);
   return (
-    <div className="mb-5 flex gap-6 overflow-x-auto border-b border-line" role="tablist">
+    <div ref={list} className={`tabs mb-5 flex gap-6 overflow-x-auto border-b border-line ${more ? "tabs-more" : ""}`} role="tablist">
       {items.map(([key, label, count]) => (
         <button
           key={key}
           role="tab"
           aria-selected={key === value}
           onClick={() => onChange(key)}
-          className={`min-h-11 whitespace-nowrap border-b-2 text-sm font-semibold ${key === value ? "border-gold text-gold" : "border-transparent text-soft hover:text-ink"}`}
+          className={`tab relative min-h-11 whitespace-nowrap text-sm font-semibold transition-colors ${key === value ? "text-gold" : "text-soft hover:text-ink"}`}
         >
           {label}
           {count ? <span className="ms-1.5 text-xs opacity-80">{count}</span> : null}
@@ -144,13 +166,9 @@ export function Load<T>({ from, children }: { from: { data?: T; error?: unknown;
     );
   }
   return (
-    <Card>
-      <div className="animate-pulse space-y-4 p-5" aria-busy>
-        {[70, 90, 60, 80].map((w) => (
-          <div key={w} className="h-4 rounded bg-line/60" style={{ width: `${w}%` }} />
-        ))}
-      </div>
-    </Card>
+    <div className="late grid place-items-center py-24 text-gold" role="status" aria-label={t("Loading", "جارٍ التحميل")}>
+      <Loader className="h-16" />
+    </div>
   );
 }
 

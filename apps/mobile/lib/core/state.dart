@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'alerts.dart';
 import 'api.dart';
+import 'brand.dart';
 
 final apiProvider = Provider<Api>((ref) => Api());
 
@@ -11,7 +13,10 @@ final dataProvider = FutureProvider.autoDispose.family<Json, String>((ref, path)
   // Keep a screen's data for a while, so going back does not flash a loader.
   final link = ref.keepAlive();
   Timer? timer;
-  ref.onCancel(() => timer = Timer(const Duration(minutes: 5), link.close));
+  ref.onCancel(() {
+    timer?.cancel();
+    timer = Timer(const Duration(minutes: 5), link.close);
+  });
   ref.onResume(() => timer?.cancel());
   ref.onDispose(() => timer?.cancel());
   return ref.watch(apiProvider).get(path);
@@ -29,33 +34,42 @@ class Session {
 
 class SessionNotifier extends StateNotifier<Session> {
   final Ref _ref;
+  bool _opened = false;
   Api get _api => _ref.read(apiProvider);
 
   SessionNotifier(this._ref) : super(const Session(SessionStatus.starting)) {
     _api.onSessionEnded = () {
       if (state.status == SessionStatus.signedOut) return;
       _clear();
+      stopAlerts();
       state = const Session(SessionStatus.expired);
     };
     restore();
   }
 
   Future<void> restore() async {
+    final opening = _opened || WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations ? null : Future<void>.delayed(SignatureMark.duration);
+    _opened = true;
     state = const Session(SessionStatus.starting);
     await _api.loadToken();
     if (!_api.hasToken) {
+      await opening;
       state = const Session(SessionStatus.signedOut);
       return;
     }
     try {
-      await refreshUser();
+      // The Garage loads behind the signature, so the first screen opens with its content.
+      final garage = _ref.read(dataProvider('/garage').future).then((_) {}, onError: (_) {});
+      await refreshUser(before: () => Future.wait([if (opening != null) opening, garage.timeout(const Duration(seconds: 3), onTimeout: () {})]));
     } catch (_) {
       if (_api.hasToken) state = const Session(SessionStatus.unreachable);
     }
   }
 
-  Future<void> refreshUser() async {
+  Future<void> refreshUser({Future<void> Function()? before}) async {
     final me = await _api.get('/auth/me');
+    await before?.call();
+    if (!mounted) return;
     if (me['accountType'] != 'CUSTOMER') {
       await _api.setToken(null);
       state = const Session(SessionStatus.signedOut);
@@ -84,6 +98,7 @@ class SessionNotifier extends StateNotifier<Session> {
   }
 
   Future<void> signOut() async {
+    await stopAlerts();
     await _api.setToken(null);
     _clear();
     state = const Session(SessionStatus.signedOut);

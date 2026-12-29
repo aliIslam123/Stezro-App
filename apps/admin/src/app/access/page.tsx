@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { carName, ltr, useData, useParam, useUi } from "@/ui/core";
 import { Actions, Button, Chip, Facts, List, Load, Page, Panel, Photos, send, Split, Tabs, useAsk } from "@/ui/kit";
+import { WorkQuotes } from "@/ui/jobs";
 import { useStates } from "@/ui/states";
+import { Feedback, Issues } from "./issues";
 
 /** What Sterzo may do on a partner's behalf at each step. The server checks the same rules. */
 const STEPS: Record<string, string[]> = {
@@ -27,6 +29,7 @@ export default function AccessPage() {
   const roadside = useData<{ items: any[] }>("/roadside", 15);
   const products = useData<{ items: any[] }>("/product-requests");
   const accidents = useData<{ items: any[] }>("/accidents");
+  const issues = useData<{ items: any[] }>("/issues");
   const partners = useData<{ items: any[] }>("/admin/partners", 120);
   const [dialog, ask] = useAsk();
 
@@ -51,10 +54,45 @@ export default function AccessPage() {
       run: (body) => send(`/bookings/${b.id}/status`, "PATCH", { ...body, status: to }),
     });
 
+  /** Sterzo speaks for a partner or a customer only after talking to them, and writes down how. */
+  const consent = { name: "note", label: t("Who agreed, and how", "مين وافق وإزاي"), type: "textarea" as const, rows: 2, required: true, hint: t("Example: called the customer at 14:10", "مثال: تم الاتصال بالعميل الساعة 14:10") };
+  const propose = (b: any) =>
+    ask({
+      title: t("Propose a time for the partner", "اقتراح موعد نيابة عن الشريك"),
+      text: t("The customer accepts it in the app before it is confirmed.", "يوافق العميل من التطبيق قبل التأكيد."),
+      fields: [
+        { name: "date", label: t("Date", "التاريخ"), type: "date", required: true, value: (b.suggestedDate ?? b.preferredDate)?.slice(0, 10) },
+        { name: "startTime", label: t("From", "من"), type: "time", required: true, half: true, value: b.suggestedTime ?? b.preferredTime },
+        { name: "endTime", label: t("To", "إلى"), type: "time", half: true },
+        { name: "priceEgp", label: t("Total price (EGP)", "السعر الإجمالي (جنيه)"), type: "number", required: true, value: b.priceEgp ?? b.proposedPriceEgp },
+        { ...consent, label: t("What the partner agreed to, and how", "ما وافق عليه الشريك وإزاي") },
+      ],
+      submit: t("Send to the customer", "إرسال للعميل"),
+      run: (v) => send(`/bookings/${b.id}/propose`, "POST", v),
+    });
+  const delay = (b: any) =>
+    ask({
+      title: t("Tell the customer about a delay", "إبلاغ العميل بتأخير"),
+      fields: [
+        { name: "minutes", label: t("About how many minutes", "حوالي كام دقيقة"), type: "number", required: true },
+        { name: "note", label: t("Why", "السبب"), required: true },
+      ],
+      submit: t("Tell the customer", "إبلاغ العميل"),
+      run: (v) => send(`/bookings/${b.id}/delay`, "POST", v),
+    });
+  const answer = (b: any, q: any, approve: boolean) =>
+    ask({
+      title: approve ? t("Record the customer's approval", "تسجيل موافقة العميل") : t("Record the customer's refusal", "تسجيل رفض العميل"),
+      text: t("Only after the customer told you clearly.", "فقط بعد رد واضح من العميل."),
+      fields: [{ ...consent, name: "consentNote" }],
+      submit: t("Save the answer", "حفظ الرد"),
+      run: (v) => send(`/bookings/${b.id}/work-quotes/${q.id}/respond`, "POST", { ...v, approve }),
+    });
+
   const open = (rows?: { status: string }[]) => (rows ?? []).filter((r) => !CLOSED.includes(r.status)).length;
 
   return (
-    <Page title={t("Access Operations", "طلبات الخدمات")} text={t("Follow every request and step in when a partner does not reply.", "تابع كل طلب وتدخل عندما لا يرد الشريك.")}>
+    <Page title={t("Service requests", "طلبات الخدمات")} text={t("Follow every request and step in when a partner does not reply.", "تابع كل طلب وتدخل عندما لا يرد الشريك.")}>
       <Tabs
         value={view}
         onChange={(v) => setTab(v === "bookings" ? null : v, { id: null, show: null })}
@@ -63,8 +101,15 @@ export default function AccessPage() {
           ["roadside", t("Roadside", "على الطريق"), open(roadside.data?.items)],
           ["products", t("Product requests", "طلبات المنتجات"), open(products.data?.items)],
           ["accidents", t("Accident reports", "بلاغات الحوادث"), accidents.data?.items.length],
+          ["issues", t("Issues", "المشكلات"), (issues.data?.items ?? []).filter((x) => ["SUBMITTED", "IN_REVIEW"].includes(x.status)).length],
+          ["feedback", t("Feedback", "التقييمات")],
         ]}
       />
+      {view === "issues" ? (
+        <Issues />
+      ) : view === "feedback" ? (
+        <Feedback />
+      ) : (
       <Load from={source}>
         {({ items }: { items: any[] }) => {
           const modes: [string, string, (r: any) => boolean][] =
@@ -93,7 +138,15 @@ export default function AccessPage() {
           const rule = modes.find(([k]) => k === (filter ?? ""))?.[2];
           const rows = rule ? items.filter(rule) : items;
           const r = items.find((x) => x.id === id);
-          const chip = (x: any) => <Chip tone={state(kind, x.status).tone}>{state(kind, x.status).label}</Chip>;
+          // The same car, partner, service and day twice is worth a look. Nothing is removed by itself.
+          const same = (x: any) => (view === "bookings" && !CLOSED.includes(x.status) ? [x.vehicleId, x.partnerId, x.serviceId, x.preferredDate].join() : null);
+          const twice = (x: any) => same(x) !== null && items.filter((y) => same(y) === same(x)).length > 1;
+          const chip = (x: any) => (
+            <span className="inline-flex flex-wrap gap-1.5">
+              <Chip tone={state(kind, x.status).tone}>{state(kind, x.status).label}</Chip>
+              {twice(x) && <Chip tone="bad">{t("Asked twice?", "مكرر؟")}</Chip>}
+            </span>
+          );
           const what = (x: any) =>
             view === "bookings" ? pick(x.service.name, x.service.nameAr) : view === "roadside" ? pick(x.label, x.labelAr) : view === "products" ? x.itemName : t("Accident report", "بلاغ حادث");
           const people = r && [
@@ -119,8 +172,21 @@ export default function AccessPage() {
                             [t("Asked for", "الموعد المطلوب"), `${date(r.preferredDate)} ${ltr(r.preferredTime)}`],
                             [t("Proposed", "الموعد المقترح"), r.suggestedDate && `${date(r.suggestedDate)} ${ltr(r.suggestedTime)}`],
                             [t("Price", "السعر"), egp(r.finalAmountEgp ?? r.proposedPriceEgp ?? r.priceEgp)],
+                            [t("Delay", "تأخير"), r.delayMinutes && t(`${r.delayMinutes} min · ${r.delayNote}`, `${r.delayMinutes} دقيقة · ${r.delayNote}`)],
+                            [t("Before the visit", "قبل الموعد"), r.preparation],
                             [t("Customer note", "ملاحظة العميل"), r.notes],
                           ]}
+                        />
+                        <WorkQuotes
+                          items={r.workQuotes}
+                          action={(q) =>
+                            q.status === "PENDING" && (
+                              <span className="flex flex-wrap gap-4">
+                                <Button look="text" onClick={() => answer(r, q, true)}>{t("Customer approved by phone", "العميل وافق بالتليفون")}</Button>
+                                <Button look="text" onClick={() => answer(r, q, false)}>{t("Customer declined", "العميل رفض")}</Button>
+                              </span>
+                            )
+                          }
                         />
                         {r.statusHistory?.length > 0 && (
                           <div>
@@ -144,6 +210,8 @@ export default function AccessPage() {
                               {bookingWords[to]}
                             </Button>
                           ))}
+                          {["PENDING_PARTNER_CONFIRMATION", "PROPOSED", "RESCHEDULE_REQUESTED", "CONFIRMED"].includes(r.status) && <Button look="line" onClick={() => propose(r)}>{r.status === "CONFIRMED" ? t("Move to another time", "نقل لموعد آخر") : t("Propose a time", "اقتراح موعد")}</Button>}
+                          {["CONFIRMED", "CHECKED_IN", "IN_PROGRESS"].includes(r.status) && <Button look="line" onClick={() => delay(r)}>{t("Report a delay", "إبلاغ عن تأخير")}</Button>}
                         </Actions>
                       </>
                     )}
@@ -310,6 +378,7 @@ export default function AccessPage() {
           );
         }}
       </Load>
+      )}
       {dialog}
     </Page>
   );

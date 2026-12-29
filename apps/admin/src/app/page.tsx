@@ -6,9 +6,10 @@ import { useData, useParam, useUi } from "@/ui/core";
 import { Card, Chip, Empty, Load, Page, Tabs } from "@/ui/kit";
 
 type Task = { kind: string; id: string; title: string; titleAr: string; about: string; href: string; createdAt: string };
-type Overview = { customers: number; vehicles: number; partners: number; openCases: number; openRoadside: number; pendingInvoices: number; tasks: Task[] };
+type Count = number | null;
+type Overview = { customers: Count; vehicles: Count; partners: Count; openCases: Count; openRoadside: Count; pendingInvoices: Count; tasks: Task[] };
 
-const URGENT = ["ROADSIDE", "SUPPORT", "BOOKING"];
+const URGENT = ["ROADSIDE", "SUPPORT", "BOOKING", "ISSUE", "SCHEDULE"];
 
 export default function OverviewPage() {
   const { t, pick, dateTime, num } = useUi();
@@ -22,14 +23,14 @@ export default function OverviewPage() {
         {(data) => {
           const today = new Date().toDateString();
           const tasks = data.tasks.filter((x) => (view === "action" ? URGENT.includes(x.kind) : view === "today" ? new Date(x.createdAt).toDateString() === today : true));
-          const facts: [string, number, string][] = [
+          const facts = ([
             [t("Customers", "العملاء"), data.customers, "/customers"],
             [t("Vehicles", "السيارات"), data.vehicles, "/vehicles"],
             [t("Active partners", "الشركاء النشطون"), data.partners, "/partners"],
             [t("Open cases", "حالات مفتوحة"), data.openCases, "/transactions"],
             [t("Open roadside", "طلبات طريق مفتوحة"), data.openRoadside, "/access?tab=roadside"],
             [t("Invoices to review", "فواتير للمراجعة"), data.pendingInvoices, "/invoices"],
-          ];
+          ] as [string, number | null, string][]).filter(([, n]) => n !== null);
           return (
             <>
               <Tabs
@@ -63,7 +64,7 @@ export default function OverviewPage() {
                     </ul>
                   )}
                 </Card>
-                <Card>
+                {facts.length > 0 && <Card>
                   <h2 className="px-4 pb-2 pt-4 text-sm font-semibold">{t("At a glance", "أرقام سريعة")}</h2>
                   <ul className="pb-2">
                     {facts.map(([label, value, href]) => (
@@ -75,7 +76,7 @@ export default function OverviewPage() {
                       </li>
                     ))}
                   </ul>
-                </Card>
+                </Card>}
               </div>
             </>
           );

@@ -2,7 +2,7 @@
 
 import { ApiError } from "@/ui/api";
 import { carName, ltr, useData, useParam, useUi } from "@/ui/core";
-import { Button, Card, Chip, Empty, Facts, List, Load, Note, Page, Panel, send, Split, Tabs, useAsk, type Field } from "@/ui/kit";
+import { Button, Card, Chip, Empty, Facts, List, Load, Note, Page, Panel, send, Split, Tabs, useAsk, type Field, type Tone } from "@/ui/kit";
 import { MediaGrid } from "../vehicles/workspace";
 
 type Block = { type: string; en?: string; ar?: string; rows?: string[][]; rowsAr?: string[][] };
@@ -21,6 +21,7 @@ type Article = {
   sourceNote: string | null;
   reviewedBy: string | null;
   status: string;
+  isTechnical: boolean;
   displayOrder: number;
   updatedAt: string;
 };
@@ -64,6 +65,8 @@ function toBlocks(en: string, ar: string): Block[] {
   });
 }
 
+const WAITING = ["DRAFT", "REVIEW", "APPROVED"];
+
 export default function ContentPage() {
   const { t, pick, date } = useUi();
   const [tab, setTab] = useParam("tab");
@@ -84,7 +87,17 @@ export default function ContentPage() {
     ["HIDDEN_IN_PLAIN_SIGHT", t("Hidden in Plain Sight", "مخفي أمام عينيك")],
   ];
   const section = (s: string) => sections.find(([k]) => k === s)?.[1] ?? s;
-  const status = (s: string) => (s === "PUBLISHED" ? <Chip tone="good">{t("Published", "منشور")}</Chip> : s === "ARCHIVED" ? <Chip>{t("Archived", "مؤرشف")}</Chip> : <Chip tone="wait">{t("Draft", "مسودة")}</Chip>);
+  const words: Record<string, [string, Tone]> = {
+    DRAFT: [t("Draft", "مسودة"), "calm"],
+    REVIEW: [t("In review", "قيد المراجعة"), "wait"],
+    APPROVED: [t("Approved", "معتمد"), "wait"],
+    PUBLISHED: [t("Published", "منشور"), "good"],
+    ARCHIVED: [t("Archived", "مؤرشف"), "calm"],
+  };
+  const status = (s: string) => <Chip tone={words[s]?.[1]}>{words[s]?.[0] ?? s}</Chip>;
+  const move = (a: Article, to: string) => send(`/admin/articles/${a.id}`, "PATCH", { status: to });
+  /** What still has to be written before the next step. */
+  const missing = (a: Article) => !a.sourceNote || (a.isTechnical && !a.reviewedBy);
 
   const fields = (a?: Article): Field[] => [
     { name: "section", label: t("Section", "القسم"), type: "select", options: sections, value: a?.section, required: true, half: true },
@@ -108,7 +121,8 @@ export default function ContentPage() {
     { name: "yearFrom", label: t("From year", "من سنة"), type: "number", value: a?.yearFrom, half: true, clears: true },
     { name: "yearTo", label: t("To year", "إلى سنة"), type: "number", value: a?.yearTo, half: true, clears: true },
     { name: "sourceNote", label: t("Source", "المصدر"), value: a?.sourceNote, clears: true, hint: t("Needed before publishing", "مطلوب قبل النشر") },
-    { name: "reviewedBy", label: t("Reviewed by", "راجعه"), value: a?.reviewedBy, clears: true, hint: t("The specialist who checked the facts. Needed before publishing.", "المختص الذي راجع المعلومات. مطلوب قبل النشر.") },
+    { name: "isTechnical", label: t("It gives technical advice", "يحتوي على نصيحة فنية"), hint: t("A specialist approves it before publishing.", "يعتمده مختص قبل النشر."), type: "check", value: a?.isTechnical ?? true },
+    { name: "reviewedBy", label: t("Reviewed by", "راجعه"), value: a?.reviewedBy, clears: true, hint: t("The specialist who checked the facts", "المختص الذي راجع المعلومات"), show: (v) => v.isTechnical },
   ];
   const body = ({ bodyEn, bodyAr, ...rest }: Record<string, any>) => ({ ...rest, blocks: toBlocks(bodyEn, bodyAr ?? "") });
 
@@ -142,7 +156,7 @@ export default function ContentPage() {
         onChange={(v) => setTab(v === "articles" ? null : v, { id: null })}
         items={[
           ["articles", t("Articles", "المقالات")],
-          ["drafts", t("Review queue", "بانتظار النشر"), articles.data?.items.filter((a) => a.status === "DRAFT").length],
+          ["drafts", t("Not published yet", "لم تُنشر بعد"), articles.data?.items.filter((a) => WAITING.includes(a.status)).length],
           ["media", t("Vehicle media", "صور السيارات")],
         ]}
       />
@@ -193,24 +207,19 @@ export default function ContentPage() {
                           [t("Arabic", "العربية"), a.titleAr && a.blocks.some((b) => b.ar || b.rowsAr) ? t("Complete", "مكتملة") : t("Missing", "ناقصة")],
                         ]}
                       />
-                      {a.status === "DRAFT" && (!a.sourceNote || !a.reviewedBy) && <Note>{t("Add the source and the reviewer before publishing.", "أضف المصدر واسم المراجع قبل النشر.")}</Note>}
+                      {WAITING.includes(a.status) && missing(a) && <Note>{a.isTechnical ? t("Add the source and the reviewer before approval.", "أضف المصدر واسم المراجع قبل الاعتماد.") : t("Add the source before publishing.", "أضف المصدر قبل النشر.")}</Note>}
                       <div className="grid gap-2">
-                        <Button look={a.status === "DRAFT" ? "line" : "gold"} onClick={() => edit(a)}>
-                          {t("Edit article", "تعديل المقال")}
-                        </Button>
-                        {a.status !== "PUBLISHED" ? (
-                          <Button disabled={!a.sourceNote || !a.reviewedBy} onClick={() => send(`/admin/articles/${a.id}`, "PATCH", { status: "PUBLISHED" })}>
-                            {t("Publish", "نشر")}
-                          </Button>
+                        {/* A technical article goes through a specialist. The rest needs only its source. */}
+                        {a.isTechnical && a.status === "DRAFT" && <Button onClick={() => move(a, "REVIEW")}>{t("Send for review", "إرسال للمراجعة")}</Button>}
+                        {a.isTechnical && a.status === "REVIEW" && <Button disabled={missing(a)} onClick={() => move(a, "APPROVED")}>{t("Approve", "اعتماد")}</Button>}
+                        {(a.isTechnical ? a.status === "APPROVED" : WAITING.includes(a.status)) && <Button disabled={missing(a)} onClick={() => move(a, "PUBLISHED")}>{t("Publish", "نشر")}</Button>}
+                        <Button look="line" onClick={() => edit(a)}>{t("Edit article", "تعديل المقال")}</Button>
+                        {a.status === "REVIEW" && <Button look="line" onClick={() => move(a, "DRAFT")}>{t("Send back", "إعادة للكاتب")}</Button>}
+                        {a.status === "PUBLISHED" && <Button look="line" onClick={() => move(a, "DRAFT")}>{t("Unpublish", "إلغاء النشر")}</Button>}
+                        {a.status === "ARCHIVED" ? (
+                          <Button look="line" onClick={() => move(a, "DRAFT")}>{t("Restore as draft", "استعادة كمسودة")}</Button>
                         ) : (
-                          <Button look="line" onClick={() => send(`/admin/articles/${a.id}`, "PATCH", { status: "DRAFT" })}>
-                            {t("Unpublish", "إلغاء النشر")}
-                          </Button>
-                        )}
-                        {a.status === "DRAFT" && (
-                          <Button look="bad" onClick={() => send(`/admin/articles/${a.id}`, "PATCH", { status: "ARCHIVED" })}>
-                            {t("Archive", "أرشفة")}
-                          </Button>
+                          a.status !== "PUBLISHED" && <Button look="bad" onClick={() => move(a, "ARCHIVED")}>{t("Archive", "أرشفة")}</Button>
                         )}
                       </div>
                     </Panel>
@@ -219,7 +228,7 @@ export default function ContentPage() {
               >
                 <List
                   key={view}
-                  rows={view === "drafts" ? items.filter((x) => x.status === "DRAFT") : items}
+                  rows={view === "drafts" ? items.filter((x) => WAITING.includes(x.status)) : items}
                   selected={id}
                   onSelect={setId}
                   search={(x) => `${x.title} ${x.titleAr ?? ""} ${x.make ?? ""}`}

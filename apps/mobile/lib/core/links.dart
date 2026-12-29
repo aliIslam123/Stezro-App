@@ -14,4 +14,12 @@ Future<void> sendEmail(BuildContext context, String address) => _open(context, U
 
 Future<void> openWhatsApp(BuildContext context, String number) => _open(context, Uri.https('wa.me', '/${number.replaceAll(RegExp(r'\D'), '')}'));
 
+Future<void> openDirections(BuildContext context, num lat, num lng) => _open(context, Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '$lat,$lng'}));
+
+/// A filled-in calendar entry the owner saves themself. No calendar permission is needed.
+Future<void> addToCalendar(BuildContext context, {required String title, required DateTime from, required DateTime to, required String place}) {
+  String stamp(DateTime d) => '${d.toUtc().toIso8601String().substring(0, 19).replaceAll(RegExp('[-:]'), '')}Z';
+  return _open(context, Uri.https('calendar.google.com', '/calendar/render', {'action': 'TEMPLATE', 'text': title, 'dates': '${stamp(from)}/${stamp(to)}', 'location': place}));
+}
+
 Future<void> openMap(BuildContext context, num lat, num lng) => _open(context, Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '$lat,$lng'}));

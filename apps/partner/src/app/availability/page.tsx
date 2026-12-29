@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useData, useUi, ltr } from "@/ui/core";
 import { Button, Card, Empty, Load, Page, send, useAsk } from "@/ui/kit";
@@ -52,6 +53,7 @@ function Branch({ id }: { id: string }) {
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <Week branchId={id} saved={d.rules} />
           <div className="grid gap-4">
+            <Booked branchId={id} />
             <Closed branchId={id} dates={d.blockedDates} />
             <Next slots={d.slots} />
           </div>
@@ -63,8 +65,15 @@ function Branch({ id }: { id: string }) {
 
 function Week({ branchId, saved }: { branchId: string; saved: Rule[] }) {
   const { t, weekday, toast } = useUi();
+  const [open, setOpen] = useState<number | null>(null);
   const [rules, setRules] = useState<Rule[]>(() => WEEK.map((d) => saved.find((r) => r.dayOfWeek === d) ?? usual(d)));
   const set = (day: number, change: Partial<Rule>) => setRules((all) => all.map((r) => (r.dayOfWeek === day ? { ...r, ...change } : r)));
+  /** Most workshops keep one timetable, so one day can fill the rest. Days off stay off. */
+  const copy = (from: Rule) => {
+    setRules((all) => all.map((r) => ({ ...from, dayOfWeek: r.dayOfWeek, isOpen: r.isOpen })));
+    setOpen(null);
+    toast(t("Copied. Save to use it.", "تم النسخ. احفظ لتطبيقه."));
+  };
   // 4 January 2026 is a Sunday, which is day 0.
   const name = (d: number) => weekday(new Date(Date.UTC(2026, 0, 4 + d, 12)));
   const box = "mt-1 h-10 w-full rounded-lg border border-line bg-field px-2 text-base text-ink sm:text-sm";
@@ -87,13 +96,25 @@ function Week({ branchId, saved }: { branchId: string; saved: Rule[] }) {
       <ul>
         {rules.map((r) => (
           <li key={r.dayOfWeek} className="border-t border-line p-4 first:border-0">
-            <label className="flex min-h-9 items-center gap-3 font-semibold">
-              <input type="checkbox" checked={r.isOpen} onChange={(e) => set(r.dayOfWeek, { isOpen: e.target.checked })} className="h-5 w-5 accent-[rgb(var(--gold))]" />
-              {name(r.dayOfWeek)}
-              {!r.isOpen && <span className="text-sm font-normal text-faint">{t("Closed", "مغلق")}</span>}
-            </label>
-            {r.isOpen && (
-              <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
+            <div className="flex min-h-9 items-center gap-3">
+              <label className="flex w-28 items-center gap-3 font-semibold">
+                <input type="checkbox" checked={r.isOpen} onChange={(e) => set(r.dayOfWeek, { isOpen: e.target.checked })} className="h-5 w-5 accent-[rgb(var(--gold))]" />
+                {name(r.dayOfWeek)}
+              </label>
+              <span className="min-w-0 flex-1 text-sm text-soft">
+                {r.isOpen ? (
+                  <>
+                    <bdi dir="ltr">{r.openTime} – {r.closeTime}</bdi>
+                    {r.breakStart && r.breakEnd && <span className="text-faint"> · {t("break", "راحة")} <bdi dir="ltr">{r.breakStart} – {r.breakEnd}</bdi></span>}
+                  </>
+                ) : (
+                  t("Closed", "مغلق")
+                )}
+              </span>
+              {r.isOpen && <Button look="text" onClick={() => setOpen(open === r.dayOfWeek ? null : r.dayOfWeek)}>{open === r.dayOfWeek ? t("Done", "تم") : t("Edit", "تعديل")}</Button>}
+            </div>
+            {r.isOpen && open === r.dayOfWeek && (
+              <div className="appear mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-6">
                 {(
                   [
                     ["openTime", t("Opens", "يفتح")],
@@ -121,6 +142,7 @@ function Week({ branchId, saved }: { branchId: string; saved: Rule[] }) {
                   {t("Cars at a time", "سيارات في الموعد")}
                   <input type="number" dir="ltr" min={1} max={20} value={r.dailyCapacity} onChange={(e) => set(r.dayOfWeek, { dailyCapacity: Number(e.target.value) })} className={box} />
                 </label>
+                <Button look="line" className="col-span-full" onClick={() => copy(r)}>{t("Use these hours for every open day", "نفس المواعيد لكل أيام العمل")}</Button>
               </div>
             )}
           </li>
@@ -184,6 +206,35 @@ function Closed({ branchId, dates }: { branchId: string; dates: { id: string; bl
         </ul>
       )}
       {dialog}
+    </Card>
+  );
+}
+
+/** Who is coming next, beside the hours they booked. */
+function Booked({ branchId }: { branchId: string }) {
+  const { t, pick, date } = useUi();
+  const bookings = useData<{ items: any[] }>("/bookings");
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
+  const next = (bookings.data?.items ?? [])
+    .filter((b) => b.branch?.id === branchId && ["CONFIRMED", "CHECKED_IN"].includes(b.status) && b.preferredDate.slice(0, 10) >= today)
+    .sort((a, b) => `${a.preferredDate}${a.preferredTime}`.localeCompare(`${b.preferredDate}${b.preferredTime}`))
+    .slice(0, 6);
+  if (next.length === 0) return null;
+  return (
+    <Card>
+      <h2 className="border-b border-line p-4 font-semibold">{t("Confirmed bookings", "الحجوزات المؤكدة")}</h2>
+      <ul>
+        {next.map((b) => (
+          <li key={b.id} className="border-t border-line first:border-0">
+            <Link href={`/requests?show=confirmed&id=${b.id}`} className="block px-4 py-3 text-sm hover:bg-gold/5">
+              <span className="font-semibold">{pick(b.service.name, b.service.nameAr)}</span>
+              <span className="block text-soft">
+                {date(b.preferredDate)} {ltr(b.preferredTime)} · {b.customer.name}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

@@ -9,7 +9,7 @@ export function useCompletion() {
   return (path: string, job: { agreed?: number | null; mileage?: number | null; workshop: boolean }): Ask => ({
     title: t("Complete service", "إنهاء الخدمة"),
     text: job.workshop
-      ? t("The owner gets the record in the Logbook. Sterzo checks the invoice before any points.", "يصل السجل إلى المالك. وتراجع ستيرزو الفاتورة قبل إضافة أي نقاط.")
+      ? t("The owner gets the record in the Logbook. Sterzo checks the invoice.", "يصل السجل إلى المالك، وتراجع ستيرزو الفاتورة.")
       : t("The owner is told the job is done.", "سيصل للمالك أن المهمة انتهت."),
     fields: [
       {

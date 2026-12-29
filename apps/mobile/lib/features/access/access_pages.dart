@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/api.dart';
+import '../../core/brand.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
 import '../../core/links.dart';
@@ -12,10 +13,14 @@ import '../../core/ui.dart';
 import '../mileage_field.dart';
 
 /// After a request is sent, show it over the Access tab so Back leads somewhere useful.
-void openSent(BuildContext context, String route) {
+void openSent(BuildContext context, String route, String title, [String? text]) {
   final router = GoRouter.of(context);
   router.go('/access');
-  WidgetsBinding.instance.addPostFrameCallback((_) => router.push(route));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    router.push(route);
+    final root = router.routerDelegate.navigatorKey.currentContext;
+    if (root != null) celebrate(root, title, text);
+  });
 }
 
 String partnerName(BuildContext context, Map p) => context.pick(p['businessName'], p['businessNameAr']);
@@ -41,15 +46,19 @@ class ServicesPage extends ConsumerWidget {
         VehicleLine(ref.watch(vehicleProvider)),
         Headline(plain, accent),
         const Gap(14),
-        ...loaded(context, ref.watch(dataProvider(path)), () => ref.invalidate(dataProvider(path)), (d) => [
-              for (final s in (d['items'] as List).cast<Map>())
-                RowItem(
-                  icon: serviceIcon(s['routeKey'] as String?),
-                  title: context.pick(s['name'], s['nameAr']),
-                  subtitle: context.pick(s['description'], s['descriptionAr']),
-                  onTap: () => context.push('/access/service/${s['id']}${event == null ? '' : '?event=$event'}'),
-                ),
-            ]),
+        ...loaded(
+            context,
+            ref.watch(dataProvider(path)),
+            () => ref.invalidate(dataProvider(path)),
+            (d) => [
+                  for (final s in (d['items'] as List).cast<Map>())
+                    RowItem(
+                      icon: serviceIcon(s['routeKey'] as String?),
+                      title: context.pick(s['name'], s['nameAr']),
+                      subtitle: context.pick(s['description'], s['descriptionAr']),
+                      onTap: () => context.push('/access/service/${s['id']}${event == null ? '' : '?event=$event'}'),
+                    ),
+                ]),
       ],
     );
   }
@@ -100,21 +109,25 @@ class _OffersPageState extends ConsumerState<OffersPage> {
         VehicleLine(vehicle),
         Headline(context.t('Choose a', 'اختر'), context.t('partner.', 'الشريك.')),
         const Gap(18),
-        ...loaded(context, data, () => ref.invalidate(dataProvider(path)), (_) => [
-              if (offers.isEmpty)
-                EmptyState(
-                  icon: 'booking--partner',
-                  title: context.t('No partner offers this for your vehicle right now.', 'لا يوجد شريك يقدم هذه الخدمة لسيارتك الآن.'),
-                  action: context.t('Ask Sterzo', 'اسأل ستيرزو'),
-                  onAction: () => context.push('/support'),
-                ),
-              for (final o in offers)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: ChoiceCard(selected: o == selected, onTap: () => setState(() => _selected = o['id'] as String), child: _OfferBody(offer: o)),
-                ),
-              if (offers.isNotEmpty) ...[const Gap(4), NoteStrip(context.t('Prices are set by the partner. You pay the partner directly.', 'الأسعار يحددها الشريك، والدفع للشريك مباشرة.'))],
-            ]),
+        ...loaded(
+            context,
+            data,
+            () => ref.invalidate(dataProvider(path)),
+            (_) => [
+                  if (offers.isEmpty)
+                    EmptyState(
+                      icon: 'booking--partner',
+                      title: context.t('No partner offers this for your vehicle right now.', 'لا يوجد شريك يقدم هذه الخدمة لسيارتك الآن.'),
+                      action: context.t('Ask Sterzo', 'اسأل ستيرزو'),
+                      onAction: () => context.push('/support'),
+                    ),
+                  for (final o in offers)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: ChoiceCard(selected: o == selected, onTap: () => setState(() => _selected = o['id'] as String), child: _OfferBody(offer: o)),
+                    ),
+                  if (offers.isNotEmpty) ...[const Gap(4), NoteStrip(context.t('Prices are set by the partner. You pay the partner directly.', 'الأسعار يحددها الشريك، والدفع للشريك مباشرة.'))],
+                ]),
       ],
     );
   }
@@ -147,7 +160,9 @@ class _OfferBody extends StatelessWidget {
               _Line(LucideIcons.tag, offer['priceEgp'] == null ? context.t('Price on request', 'السعر حسب الطلب') : context.egp(offer['priceEgp'] as num)),
               _Line(
                 LucideIcons.calendar,
-                next == null ? context.t('Request availability', 'اطلب معرفة المواعيد') : '${context.weekday(DateTime.parse(next['date'] as String))} ${context.dayMonth(DateTime.parse(next['date'] as String))} · ${ltr('${next['time']}')}',
+                next == null
+                    ? context.t('Request availability', 'اطلب معرفة المواعيد')
+                    : '${context.weekday(DateTime.parse(next['date'] as String))} ${context.dayMonth(DateTime.parse(next['date'] as String))} · ${ltr('${next['time']}')}',
               ),
               if ('${offer['notes'] ?? ''}'.isNotEmpty) Text('${offer['notes']}', style: TextStyle(fontSize: 12.5, color: context.c.textMuted, height: 1.4)),
             ],
@@ -318,8 +333,7 @@ class _BookSlotPageState extends ConsumerState<BookSlotPage> {
       });
       ref.invalidate(dataProvider);
       if (!mounted) return;
-      toast(context, context.t('Your booking is confirmed.', 'تم تأكيد حجزك.'));
-      openSent(context, '/bookings/${booking['id']}');
+      openSent(context, '/bookings/${booking['id']}', context.t('Your booking is confirmed', 'تم تأكيد حجزك'), context.t('We will remind you before it.', 'سنذكرك قبل الموعد.'));
     } on ApiException {
       // Someone may have taken the time or the price changed: show what is true now.
       setState(() => _slot = null);
@@ -392,8 +406,7 @@ class _RequestVisitPageState extends ConsumerState<RequestVisitPage> {
     });
     ref.invalidate(dataProvider);
     if (!mounted) return;
-    toast(context, context.t('Request sent.', 'تم إرسال الطلب.'));
-    openSent(context, '/bookings/${booking['id']}');
+    openSent(context, '/bookings/${booking['id']}', context.t('Request sent', 'تم إرسال الطلب'), context.t('You will be told when the partner replies.', 'سيصلك إشعار عند رد الشريك.'));
   }
 
   @override
@@ -604,7 +617,11 @@ class PartnerPage extends ConsumerWidget {
               }),
           ],
           if (((p['_count'] as Map)['products'] as int) > 0)
-            RowItem(icon: 'access--accessories', title: context.t('Products', 'المنتجات'), subtitle: context.t('Accessories and parts', 'إكسسوارات وقطع غيار'), onTap: () => context.push('/access/accessories')),
+            RowItem(
+                icon: 'access--accessories',
+                title: context.t('Products', 'المنتجات'),
+                subtitle: context.t('Accessories and parts', 'إكسسوارات وقطع غيار'),
+                onTap: () => context.push('/access/accessories')),
           SectionTitle(context.t('Branches', 'الفروع')),
           for (final b in branches)
             RowItem(

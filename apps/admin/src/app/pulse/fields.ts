@@ -44,6 +44,7 @@ export function useEventFields() {
     { name: "dueMileage", label: t("Due mileage (km)", "العداد عند الاستحقاق (كم)"), type: "number", value: e.dueMileage, half: true, clears: true },
     { name: "description", label: t("Why it matters (English)", "أهميته بالإنجليزية"), type: "textarea", rows: 2, value: e.description, clears: true },
     { name: "descriptionAr", label: t("Why it matters (Arabic)", "أهميته بالعربية"), type: "textarea", rows: 2, value: e.descriptionAr, clears: true },
+    { name: "reason", label: t("Where this comes from", "مصدر هذا الحدث"), required: true, value: e.reason, hint: t("The owner sees it. For example: the workshop's advice on the last visit", "يراه المالك. مثال: نصيحة المركز في آخر زيارة") },
   ];
 }
 

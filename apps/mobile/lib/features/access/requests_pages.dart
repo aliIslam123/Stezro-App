@@ -9,6 +9,7 @@ import '../../core/links.dart';
 import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
+import '../job_care.dart';
 import 'access_pages.dart';
 import 'booking_pages.dart';
 
@@ -31,10 +32,8 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
     final results = [for (final p in _paths) ref.watch(dataProvider(p))];
     // One list from three sources: wait for all of them, and fail as one.
     final failed = results.where((r) => r.hasError && !r.hasValue).firstOrNull;
-    final AsyncValue<Json> all = failed ??
-        (results.every((r) => r.hasValue)
-            ? AsyncValue.data({for (final (i, r) in results.indexed) _paths[i]: r.requireValue['items']})
-            : const AsyncValue.loading());
+    final AsyncValue<Json> all =
+        failed ?? (results.every((r) => r.hasValue) ? AsyncValue.data({for (final (i, r) in results.indexed) _paths[i]: r.requireValue['items']}) : const AsyncValue.loading());
     return SterzoPage(
       title: context.t('My Requests & Bookings', 'طلباتي وحجوزاتي'),
       icon: 'booking--calendar',
@@ -118,7 +117,8 @@ class _RequestsPageState extends ConsumerState<RequestsPage> {
       );
     }
     for (final r in (d['/roadside'] as List).cast<Map>()) {
-      add(r, serviceIcon(r['assistanceType'] as String?), context.pick(r['label'], r['labelAr']), '${partnerName(context, r['partner'] as Map)}\n${context.dateTime(r['createdAt'])}', context.roadsideStatus(r['status'] as String), '/roadside/${r['id']}');
+      add(r, serviceIcon(r['assistanceType'] as String?), context.pick(r['label'], r['labelAr']), '${partnerName(context, r['partner'] as Map)}\n${context.dateTime(r['createdAt'])}',
+          context.roadsideStatus(r['status'] as String), '/roadside/${r['id']}');
     }
     for (final p in (d['/product-requests'] as List).cast<Map>()) {
       final product = p['product'] as Map?;
@@ -220,10 +220,12 @@ class ProductRequestPage extends ConsumerWidget {
           context.t('Cancel request', 'إلغاء الطلب'),
           look: ButtonLook.danger,
           onPressed: () async {
-            final sure = await confirm(context, title: context.t('Cancel this request?', 'إلغاء هذا الطلب؟'), yes: context.t('Cancel request', 'إلغاء الطلب'), no: context.t('Keep it', 'الإبقاء عليه'), danger: true);
+            final sure = await confirm(context,
+                title: context.t('Cancel this request?', 'إلغاء هذا الطلب؟'), yes: context.t('Cancel request', 'إلغاء الطلب'), no: context.t('Keep it', 'الإبقاء عليه'), danger: true);
             if (sure) await change('CANCELLED');
           },
         ),
+      JobCare(jobKey: 'product:$id', completed: status == 'COMPLETED'),
     ];
   }
 }

@@ -187,18 +187,73 @@ const ARTICLES: Article[] = [
   },
 ];
 
+const SOURCE = "General owner guidance. Your maintenance book and owner's manual come first.";
+
 export async function seedArticles() {
   for (const [displayOrder, { blocks, ...article }] of ARTICLES.entries()) {
     await prisma.ownersEditionArticle.upsert({
       where: { slug: article.slug },
       update: {},
-      create: {
-        ...article,
-        blocksJson: JSON.stringify(blocks),
-        displayOrder,
-        status: "PUBLISHED",
-        sourceNote: "Starter content: general owner guidance with example figures. Review before launch.",
-        reviewedBy: "Pending specialist review",
+      create: { ...article, blocksJson: JSON.stringify(blocks), displayOrder, status: "PUBLISHED", isTechnical: false, sourceNote: SOURCE },
+    });
+  }
+}
+
+/** Published without figures nobody has checked. The versions with figures wait as drafts for a specialist. */
+const PLAIN: Record<string, { summary: string; summaryAr: string; blocks: Block[] }> = {
+  "cost-to-own-bmw": {
+    summary: "What to plan for in a normal year.",
+    summaryAr: "ما الذي تخطط له في سنة عادية.",
+    blocks: [
+      text(
+        "Plan for one routine service a year, filters, brake fluid when your maintenance book asks for it, and regular washing. Insurance, licence and fuel depend on you.",
+        "خطط لصيانة دورية مرة في السنة، والفلاتر، وزيت الفرامل عندما يطلبه كتيب الصيانة، والغسيل المنتظم. أما التأمين والترخيص والوقود فتختلف من مالك لآخر."
+      ),
+      heading("How to know the real figure", "كيف تعرف الرقم الحقيقي"),
+      text(
+        "Ask for a price in Access before you book. Every invoice you add to the Logbook builds the true yearly cost of your own vehicle.",
+        "اطلب السعر من قسم Access قبل الحجز. وكل فاتورة تضيفها إلى السجل توضح لك التكلفة السنوية الحقيقية لسيارتك."
+      ),
+    ],
+  },
+  "future-costs": {
+    summary: "Parts that wear with age and mileage, so nothing is a surprise.",
+    summaryAr: "أجزاء تستهلك مع العمر والمسافة، حتى لا يفاجئك شيء.",
+    blocks: [
+      text(
+        "The battery, tyres, brake pads, suspension bushes and coolant all wear with time. These are normal wear items, not faults.",
+        "البطارية والإطارات وتيل الفرامل وجلب العفشة وسائل التبريد كلها تستهلك مع الوقت. هذه أجزاء استهلاكية طبيعية وليست أعطالًا."
+      ),
+      heading("When is each one due?", "متى يحين موعد كل منها؟"),
+      text(
+        "It depends on how and where you drive. Ask your partner to measure them at every service and write the result in your Logbook.",
+        "يعتمد ذلك على أسلوب القيادة ومكانها. اطلب من المركز قياسها في كل صيانة وكتابة النتيجة في سجل سيارتك."
+      ),
+      note("The interval in your maintenance book always comes first.", "الموعد المكتوب في كتيب الصيانة له الأولوية دائمًا."),
+    ],
+  },
+};
+
+export async function reviewArticles() {
+  const old = await prisma.ownersEditionArticle.findMany({
+    where: { slug: { in: ARTICLES.map((a) => a.slug) }, OR: [{ reviewedBy: "Pending specialist review" }, { sourceNote: SOURCE }] },
+  });
+  for (const a of old) {
+    const plain = PLAIN[a.slug];
+    if (plain) {
+      const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = a;
+      const slug = `${a.slug}-figures`;
+      await prisma.ownersEditionArticle.upsert({
+        where: { slug },
+        update: {},
+        create: { ...copy, slug, status: "REVIEW", isTechnical: true, reviewedBy: null, sourceNote: "Example figures. Needs a named specialist and a source for each number." },
+      });
+    }
+    await prisma.ownersEditionArticle.update({
+      where: { id: a.id },
+      data: {
+        isTechnical: false, reviewedBy: null, sourceNote: SOURCE,
+        ...(plain ? { summary: plain.summary, summaryAr: plain.summaryAr, blocksJson: JSON.stringify(plain.blocks) } : {}),
       },
     });
   }

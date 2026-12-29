@@ -36,7 +36,7 @@ export async function applyCompletion(
     vehicle: Vehicle;
     customerId: string;
     partner: { id: string; businessName: string };
-    service: Pick<ServiceCatalog, "name" | "nameAr" | "category" | "createsRecord">;
+    service: Pick<ServiceCatalog, "name" | "nameAr" | "category" | "createsRecord" | "routeKey">;
     maintenanceEventId?: string | null;
     actorId: string;
   },
@@ -62,6 +62,7 @@ export async function applyCompletion(
         vehicleId: vehicle.id,
         customerId: job.customerId,
         recordType: job.service.name,
+        serviceKey: job.service.routeKey,
         recordDate: now,
         mileage: input.mileage ?? vehicle.mileage,
         providerName: job.partner.businessName,
@@ -129,8 +130,10 @@ export async function applyCompletion(
         systemType: "CALENDAR",
         title: event?.title ?? job.service.name,
         titleAr: event?.titleAr ?? job.service.nameAr,
-        description: "Next interval stated by your service partner.",
-        descriptionAr: "الموعد التالي كما حدده مركز الخدمة.",
+        source: "PARTNER",
+        serviceKey: event?.serviceKey ?? job.service.routeKey,
+        reason: `Next visit stated by ${job.partner.businessName}.`,
+        reasonAr: `الموعد التالي كما حدده ${job.partner.businessName}.`,
         serviceCategory: job.service.category,
         intervalStartMileage: input.nextServiceKm ? base : null,
         dueMileage: input.nextServiceKm ? base + input.nextServiceKm : null,

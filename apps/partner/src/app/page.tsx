@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useWork } from "@/config";
 import { carName, ltr, useData, useUi } from "@/ui/core";
-import { Button, Card, Chip, Dialog, Facts, Form, Load, Note, Page, send } from "@/ui/kit";
+import { Card, Chip, Facts, Load, Page } from "@/ui/kit";
 import { useStates } from "@/ui/states";
 
 type Row = { id: string; href: string; title: string; about: string; when: string; chip: { label: string; tone: any } };
@@ -18,7 +17,6 @@ export default function TodayPage() {
   const bookings = useData<{ items: any[] }>("/bookings");
   const roadside = useData<{ items: any[] }>(work.roadside ? "/roadside" : null, 15);
   const products = useData<{ items: any[] }>(work.parts ? "/product-requests" : null);
-  const [voucher, setVoucher] = useState(false);
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date());
   const bookingRow = (b: any): Row => ({
@@ -53,7 +51,7 @@ export default function TodayPage() {
   ];
 
   return (
-    <Page title={t("Today", "اليوم")} text={date(new Date())} action={<Button look="line" onClick={() => setVoucher(true)}>{t("Use a customer voucher", "استخدام قسيمة عميل")}</Button>}>
+    <Page title={t("Today", "اليوم")} text={date(new Date())}>
       <Load from={work.workshop ? bookings : roadside}>
         {() => (
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
@@ -100,46 +98,6 @@ export default function TodayPage() {
           </div>
         )}
       </Load>
-      {voucher && <Voucher onClose={() => setVoucher(false)} />}
     </Page>
-  );
-}
-
-/** Check first, then use: a code works once. */
-function Voucher({ onClose }: { onClose: () => void }) {
-  const { t, pick, date, egp, toast } = useUi();
-  const [found, setFound] = useState<any>(null);
-  return (
-    <Dialog title={t("Customer voucher", "قسيمة عميل")} text={t("Ask the customer for the code in their app.", "اطلب من العميل الكود الموجود في التطبيق.")} onClose={onClose}>
-      {!found ? (
-        <Form
-          fields={[{ name: "code", label: t("Code", "الكود"), required: true, latin: true }]}
-          submit={t("Check code", "التحقق من الكود")}
-          onSubmit={async (v) => setFound(await send("/partner/vouchers/check", "POST", v))}
-        />
-      ) : (
-        <div className="space-y-4">
-          <Facts
-            rows={[
-              [t("Reward", "المكافأة"), pick(found.name, found.nameAr)],
-              [t("Customer", "العميل"), found.customerName],
-              [t("Sterzo pays you back", "تسترده من ستيرزو"), found.valueEgp && egp(found.valueEgp)],
-              [t("Valid until", "صالحة حتى"), date(found.expiresAt)],
-            ]}
-          />
-          <Note>{t("Use it only when you give the service. It cannot be undone.", "استخدمها عند تقديم الخدمة فقط. لا يمكن التراجع.")}</Note>
-          <Button
-            className="w-full"
-            onClick={async () => {
-              await send("/partner/vouchers/use", "POST", { code: found.code });
-              toast(t("Voucher used.", "تم استخدام القسيمة."));
-              onClose();
-            }}
-          >
-            {t("Use voucher now", "استخدام القسيمة الآن")}
-          </Button>
-        </div>
-      )}
-    </Dialog>
   );
 }

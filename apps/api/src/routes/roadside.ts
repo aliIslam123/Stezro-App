@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { authenticate, generateSecureToken, requireRole, sha256 } from "../lib/auth.js";
-import { createNotification, recordAuditLog } from "../lib/audit.js";
+import { createNotification, recordAuditLog, type NotificationInput } from "../lib/audit.js";
 import { applyCompletion, completionSchema, type CompletionInput } from "../lib/completion.js";
 import { fail, forbidden, notFound } from "../lib/errors.js";
 import { assertOwnUpload, fileUrl } from "../lib/files.js";
@@ -100,8 +100,10 @@ function broadcast(r: Full) {
   realtimeHub.publish({ type: "roadside.updated", targetUserIds: [r.customer.user.id], payload });
 }
 
-const toCustomer = (r: Full, title: string, titleAr: string) =>
+const toCustomer = (r: Full, title: string, titleAr: string, extra: Partial<NotificationInput> = {}) =>
   createNotification({
+    priority: 2,
+    vehicleId: r.vehicleId,
     userId: r.customer.user.id,
     type: "ROADSIDE_UPDATED",
     title,
@@ -110,9 +112,10 @@ const toCustomer = (r: Full, title: string, titleAr: string) =>
     bodyAr: `${label(r)[1]} · ${r.partner.businessNameAr ?? r.partner.businessName}`,
     deepLink: `/roadside/${r.id}`,
     referenceId: r.id,
+    ...extra,
   });
 
-const toPartner = (r: Full, title: string, titleAr: string) =>
+const toPartner = (r: Full, title: string, titleAr: string, extra: Partial<NotificationInput> = {}) =>
   createNotification({
     userId: r.partner.userId,
     type: "ROADSIDE_UPDATED",
@@ -122,6 +125,8 @@ const toPartner = (r: Full, title: string, titleAr: string) =>
     bodyAr: `${r.reference} · ${label(r)[1]} · ${r.vehicle.make} ${r.vehicle.model}`,
     deepLink: `/roadside?id=${r.id}`,
     referenceId: r.id,
+    priority: 2,
+    ...extra,
   });
 
 /** Moves a request only from an allowed state, and only if nobody else moved it first. */
@@ -139,6 +144,7 @@ async function move(
   if (moved.count === 0) {
     fail(409, "STATE_CHANGED", "This request was just updated. Refresh and try again.", "تم تحديث الطلب للتو. حدّث الصفحة.");
   }
+  await db.notification.updateMany({ where: { referenceId: r.id, isAction: true, resolvedAt: null }, data: { resolvedAt: new Date() } });
 }
 
 async function complete(r: Full, input: CompletionInput, actorId: string) {
@@ -163,7 +169,7 @@ async function complete(r: Full, input: CompletionInput, actorId: string) {
         vehicle,
         customerId: r.customerId,
         partner: r.partner,
-        service: service ?? { name: label(r)[0], nameAr: label(r)[1], category: "ROADSIDE", createsRecord: true },
+        service: service ?? { name: label(r)[0], nameAr: label(r)[1], category: "ROADSIDE", createsRecord: true, routeKey: r.assistanceType },
         actorId,
       },
       input
@@ -314,8 +320,8 @@ export async function roadsideRoutes(app: FastifyInstance) {
       },
       include,
     });
-    if (price === null) await toPartner(created, "Roadside quote needed", "مطلوب عرض سعر لخدمة طريق");
-    else await toPartner(created, "Roadside request", "طلب مساعدة على الطريق");
+    if (price === null) await toPartner(created, "Roadside quote needed", "مطلوب عرض سعر لخدمة طريق", { isAction: true });
+    else await toPartner(created, "Roadside request", "طلب مساعدة على الطريق", { isAction: true });
     broadcast(created);
     return reply.code(201).send(view(created, "CUSTOMER"));
   });
@@ -325,7 +331,7 @@ export async function roadsideRoutes(app: FastifyInstance) {
     const r = await load(id, request.user);
     // The provider agreed to do the job by quoting it, so accepting the quote is enough to dispatch.
     await move(prisma, r, ["QUOTED"], "ACCEPTED", { priceEgp: r.quoteEgp, acceptedAt: new Date() });
-    await toPartner(r, "Quote accepted. Assign a driver.", "وافق العميل على السعر. عيّن سائقًا.");
+    await toPartner(r, "Quote accepted. Assign a driver.", "وافق العميل على السعر. عيّن سائقًا.", { isAction: true });
     broadcast(r);
     return view(await load(id, request.user), "CUSTOMER");
   });
@@ -382,7 +388,7 @@ export async function roadsideRoutes(app: FastifyInstance) {
       etaMinutes: body.etaMinutes,
     });
     const amount = body.amountEgp.toLocaleString("en");
-    await toCustomer(r, `Quote received: EGP ${amount}`, `وصل عرض السعر: ${amount} جنيه`);
+    await toCustomer(r, `Quote received: EGP ${amount}`, `وصل عرض السعر: ${amount} جنيه`, { isAction: true });
     broadcast(r);
     return view(await load(id, request.user), "PARTNER");
   });

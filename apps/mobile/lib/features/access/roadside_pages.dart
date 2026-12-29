@@ -12,7 +12,8 @@ import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../attachments.dart';
-import '../logbook/chapter_pages.dart';
+import '../job_care.dart';
+import '../file_page.dart';
 import '../pulse/coverage_pages.dart';
 import 'access_pages.dart';
 import 'booking_pages.dart';
@@ -66,8 +67,7 @@ class RoadsidePage extends ConsumerWidget {
           ),
           const Gap(10),
         ],
-        for (final (key, en, ar) in _types)
-          RowItem(icon: serviceIcon(key), iconColor: tint, title: context.t(en, ar), onTap: () => context.push('/access/roadside/request/$key')),
+        for (final (key, en, ar) in _types) RowItem(icon: serviceIcon(key), iconColor: tint, title: context.t(en, ar), onTap: () => context.push('/access/roadside/request/$key')),
         RowItem(icon: 'roadside--accident-first-step', iconColor: tint, title: context.t('Accident First Step', 'أول خطوة بعد الحادث'), onTap: () => context.push('/access/roadside/accident')),
       ],
     );
@@ -88,7 +88,7 @@ class _RoadsideRequestPageState extends ConsumerState<RoadsideRequestPage> {
   final _destination = TextEditingController();
   final _notes = TextEditingController();
   LatLng? _pickup, _dropoff;
-  bool _settingDropoff = false;
+  bool _settingDropoff = false, _more = false;
 
   bool get _tow => widget.type == 'SAFE_TOW';
 
@@ -104,12 +104,53 @@ class _RoadsideRequestPageState extends ConsumerState<RoadsideRequestPage> {
   void _place(LatLng point) => setState(() {
         if (_settingDropoff) {
           _dropoff = point;
+          _destination.clear();
         } else {
           _pickup = point;
           // After the pickup, the next tap is naturally the destination.
           if (_tow && _dropoff == null) _settingDropoff = true;
         }
       });
+
+  /// The destination is most often a workshop, so the partners with a place on the map are one tap away.
+  Future<void> _pickWorkshop() async {
+    final items = ((await ref.read(dataProvider('/partners').future))['items'] as List).cast<Map>();
+    if (!mounted) return;
+    final places = [
+      for (final p in items)
+        if (p['category'] != 'ROADSIDE')
+          for (final b in (p['branches'] as List).cast<Map>())
+            if (b['latitude'] != null) (p, b),
+    ];
+    final chosen = await showModalBottomSheet<(Map, Map)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: context.c.surface,
+      builder: (sheet) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .7),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(gutter, 0, gutter, 24),
+          children: [
+            Text(sheet.t('Tow to', 'السحب إلى'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+            const Gap(6),
+            for (final (p, b) in places)
+              RowItem(icon: LucideIcons.store, title: partnerName(sheet, p), subtitle: '${sheet.pick(b['name'], b['nameAr'])} · ${b['city']}', onTap: () => Navigator.pop(sheet, (p, b))),
+            if (places.isEmpty) Muted(sheet.t('No workshop is listed yet. Tap the map instead.', 'لا توجد مراكز مسجلة بعد. اضغط على الخريطة.')),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    final (p, b) = chosen;
+    final at = LatLng((b['latitude'] as num).toDouble(), (b['longitude'] as num).toDouble());
+    setState(() {
+      _dropoff = at;
+      _destination.text = '${p['businessName']} · ${b['name']}';
+    });
+    _map.move(at, 13);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +176,11 @@ class _RoadsideRequestPageState extends ConsumerState<RoadsideRequestPage> {
                       Text(label, style: TextStyle(fontSize: 12.5, color: c.textSecondary)),
                       const Gap(1),
                       Text(
-                        point == null ? context.t('Tap the map to set the pin', 'اضغط على الخريطة لتحديد المكان') : context.t('Pin selected', 'تم تحديد المكان'),
+                        point == null
+                            ? context.t('Tap the map to set the pin', 'اضغط على الخريطة لتحديد المكان')
+                            : dropoff && _destination.text.isNotEmpty
+                                ? _destination.text
+                                : context.t('Pin selected', 'تم تحديد المكان'),
                         style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -173,6 +218,13 @@ class _RoadsideRequestPageState extends ConsumerState<RoadsideRequestPage> {
       ),
       children: [
         VehicleLine(vehicle),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Text(
+            _tow && _settingDropoff ? context.t('Where should it go?', 'هنوديها فين؟') : context.t('Where is the car?', 'العربية فين؟'),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
+          ),
+        ),
         ClipRRect(
           borderRadius: BorderRadius.circular(radius),
           child: SizedBox(
@@ -190,25 +242,36 @@ class _RoadsideRequestPageState extends ConsumerState<RoadsideRequestPage> {
           ),
         ),
         const Gap(12),
-        ActionButton(
-          context.t('Use current location', 'استخدم موقعي الحالي'),
-          look: ButtonLook.outline,
-          icon: LucideIcons.locateFixed,
-          onPressed: () async {
-            final here = await currentPosition();
-            if (!mounted) return;
-            setState(() => _settingDropoff = false);
-            _place(here);
-            _map.move(here, 15);
-          },
-        ),
+        if (_tow && _settingDropoff)
+          ActionButton(context.t('Choose a partner workshop', 'اختر مركز صيانة شريك'), look: ButtonLook.outline, icon: LucideIcons.store, onPressed: _pickWorkshop)
+        else
+          ActionButton(
+            context.t('Use current location', 'استخدم موقعي الحالي'),
+            look: ButtonLook.outline,
+            icon: LucideIcons.locateFixed,
+            onPressed: () async {
+              final here = await currentPosition();
+              if (!mounted) return;
+              setState(() => _settingDropoff = false);
+              _place(here);
+              _map.move(here, 15);
+            },
+          ),
         const Gap(14),
         place(context.t('Pickup location', 'مكان السيارة'), _pickup, c.roadsideAccent, false),
         if (_tow) place(context.t('Tow destination', 'وجهة السحب'), _dropoff, c.accent, true),
         const Gap(8),
-        LabeledField(label: context.t('Street or landmark (optional)', 'الشارع أو علامة مميزة (اختياري)'), controller: _where, maxLength: 200),
-        if (_tow) LabeledField(label: context.t('Destination name (optional)', 'اسم الوجهة (اختياري)'), controller: _destination, maxLength: 200),
-        LabeledField(label: context.t('Anything the driver should know (optional)', 'أي شيء يجب أن يعرفه السائق (اختياري)'), controller: _notes, maxLines: 3, maxLength: 500),
+        if (!_more)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+                onPressed: () => setState(() => _more = true), icon: const Icon(LucideIcons.plus, size: 18), label: Text(context.t('Add an address or a note', 'أضف عنوانًا أو ملاحظة'))),
+          )
+        else ...[
+          LabeledField(label: context.t('Street or landmark', 'الشارع أو علامة مميزة'), controller: _where, maxLength: 200),
+          if (_tow) LabeledField(label: context.t('Destination name', 'اسم الوجهة'), controller: _destination, maxLength: 200),
+          LabeledField(label: context.t('Anything the driver should know', 'أي شيء يجب أن يعرفه السائق'), controller: _notes, maxLines: 3, maxLength: 500),
+        ],
         NoteStrip(context.t('Your location is shared only with the provider you choose, and only for this request.', 'يُشارك موقعك مع مقدم الخدمة الذي تختاره فقط، ولهذا الطلب فقط.')),
       ],
     );
@@ -220,7 +283,8 @@ class _ProvidersPage extends ConsumerStatefulWidget {
   final Map vehicle;
   final LatLng pickup;
   final LatLng? dropoff;
-  const _ProvidersPage({required this.type, required this.title, required this.vehicle, required this.pickup, required this.dropoff, required this.pickupText, required this.dropoffText, required this.notes});
+  const _ProvidersPage(
+      {required this.type, required this.title, required this.vehicle, required this.pickup, required this.dropoff, required this.pickupText, required this.dropoffText, required this.notes});
   @override
   ConsumerState<_ProvidersPage> createState() => _ProvidersPageState();
 }
@@ -264,7 +328,9 @@ class _ProvidersPageState extends ConsumerState<_ProvidersPage> {
         'expectedPriceEgp': p['priceEgp'],
       });
       ref.invalidate(dataProvider);
-      if (mounted) openSent(context, '/roadside/${res['id']}');
+      if (mounted) {
+        openSent(context, '/roadside/${res['id']}', context.t('Request sent', 'تم إرسال الطلب'), context.t('The page updates when the provider replies.', 'الصفحة هتتحدث لما مقدم الخدمة يرد.'));
+      }
     } on ApiException catch (e) {
       if (e.code == 'PRICE_CHANGED') ref.invalidate(dataProvider(_path));
       rethrow;
@@ -285,15 +351,19 @@ class _ProvidersPageState extends ConsumerState<_ProvidersPage> {
         icon: serviceIcon(widget.type),
         iconColor: c.roadsideAccent,
         tab: 3,
-        children: loaded(context, data, () => ref.invalidate(dataProvider(_path)), (_) => [
-              EmptyState(
-                icon: 'access--roadside',
-                title: context.t('No provider is available for this now.', 'لا يوجد مقدم خدمة متاح لهذا الآن.'),
-                text: context.t('In an emergency, call the official numbers.', 'في حالة الطوارئ اتصل بالأرقام الرسمية.'),
-                action: context.t('Emergency numbers', 'أرقام الطوارئ'),
-                onAction: () => context.push('/access/roadside/accident/emergency'),
-              ),
-            ]),
+        children: loaded(
+            context,
+            data,
+            () => ref.invalidate(dataProvider(_path)),
+            (_) => [
+                  EmptyState(
+                    icon: 'access--roadside',
+                    title: context.t('No provider is available for this now.', 'لا يوجد مقدم خدمة متاح لهذا الآن.'),
+                    text: context.t('In an emergency, call the official numbers.', 'في حالة الطوارئ اتصل بالأرقام الرسمية.'),
+                    action: context.t('Emergency numbers', 'أرقام الطوارئ'),
+                    onAction: () => context.push('/access/roadside/accident/emergency'),
+                  ),
+                ]),
       );
     }
 
@@ -499,7 +569,10 @@ class RoadsideJobPage extends ConsumerWidget {
         ),
         if (driverAge() case final String age) ...[const Gap(8), Muted(age)],
       ],
-      if (at >= 0) ...[const Gap(20), _Steps(at: at, labels: [context.t('Accepted', 'قُبل'), context.t('On the way', 'في الطريق'), context.t('Arrived', 'وصل'), context.t('Completed', 'اكتمل')])],
+      if (at >= 0) ...[
+        const Gap(20),
+        _Steps(at: at, labels: [context.t('Accepted', 'قُبل'), context.t('On the way', 'في الطريق'), context.t('Arrived', 'وصل'), context.t('Completed', 'اكتمل')])
+      ],
       const Gap(12),
       Facts([
         (context.t('Provider', 'مقدم الخدمة'), partnerName(context, partner)),
@@ -535,11 +608,14 @@ class RoadsideJobPage extends ConsumerWidget {
           context.t('Cancel request', 'إلغاء الطلب'),
           look: ButtonLook.danger,
           onPressed: () async {
-            final sure = await confirm(context, title: context.t('Cancel this request?', 'إلغاء هذا الطلب؟'), yes: context.t('Cancel request', 'إلغاء الطلب'), no: context.t('Keep it', 'الإبقاء عليه'), danger: true);
+            final sure = await confirm(context,
+                title: context.t('Cancel this request?', 'إلغاء هذا الطلب؟'), yes: context.t('Cancel request', 'إلغاء الطلب'), no: context.t('Keep it', 'الإبقاء عليه'), danger: true);
             if (sure) await send('cancel');
           },
         ),
-      if (!open && status != 'COMPLETED') ActionButton(context.t('Choose another provider', 'اختر مقدم خدمة آخر'), onPressed: () async => context.push('/access/roadside/request/${r['assistanceType']}')),
+      JobCare(jobKey: 'roadside:$id', completed: status == 'COMPLETED'),
+      if (!open && status != 'COMPLETED')
+        ActionButton(context.t('Choose another provider', 'اختر مقدم خدمة آخر'), onPressed: () async => context.push('/access/roadside/request/${r['assistanceType']}')),
     ];
   }
 }
@@ -602,9 +678,24 @@ class AccidentPage extends StatelessWidget {
       children: [
         Headline(context.t('What do you', 'ماذا'), context.t('need?', 'تحتاج؟')),
         const Gap(14),
-        RowItem(icon: 'accident--emergency-assistance', iconColor: tint, title: context.t('Emergency Assistance', 'مساعدة الطوارئ'), subtitle: context.t('Official emergency contacts', 'أرقام الطوارئ الرسمية'), onTap: () => context.push('/access/roadside/accident/emergency')),
-        RowItem(icon: 'accident--accident-documentation', iconColor: tint, title: context.t('Accident Documentation', 'توثيق الحادث'), subtitle: context.t('Capture relevant evidence', 'تصوير وتسجيل ما حدث'), onTap: () => context.push('/access/roadside/accident/document')),
-        RowItem(icon: 'accident--insurance-next-steps', iconColor: tint, title: context.t('Insurance & Next Steps', 'التأمين والخطوات التالية'), subtitle: context.t('Provider information and guidance', 'بيانات شركة التأمين والإرشادات'), onTap: () => context.push('/access/roadside/accident/insurance')),
+        RowItem(
+            icon: 'accident--emergency-assistance',
+            iconColor: tint,
+            title: context.t('Emergency Assistance', 'مساعدة الطوارئ'),
+            subtitle: context.t('Official emergency contacts', 'أرقام الطوارئ الرسمية'),
+            onTap: () => context.push('/access/roadside/accident/emergency')),
+        RowItem(
+            icon: 'accident--accident-documentation',
+            iconColor: tint,
+            title: context.t('Accident Documentation', 'توثيق الحادث'),
+            subtitle: context.t('Capture relevant evidence', 'تصوير وتسجيل ما حدث'),
+            onTap: () => context.push('/access/roadside/accident/document')),
+        RowItem(
+            icon: 'accident--insurance-next-steps',
+            iconColor: tint,
+            title: context.t('Insurance & Next Steps', 'التأمين والخطوات التالية'),
+            subtitle: context.t('Provider information and guidance', 'بيانات شركة التأمين والإرشادات'),
+            onTap: () => context.push('/access/roadside/accident/insurance')),
         const Gap(24),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -643,12 +734,11 @@ class _Emergency extends StatelessWidget {
         children: [
           Headline(context.t('Call', 'اتصل'), context.t('now.', 'الآن.')),
           const Gap(8),
-          Muted(context.t('Official numbers in Egypt. Calls go straight to the service.', 'الأرقام الرسمية في مصر، والمكالمة تذهب للجهة مباشرة.')),
+          Muted(context.t('Egypt’s emergency numbers. Calls go straight to the service.', 'أرقام الطوارئ في مصر، والمكالمة تذهب للجهة مباشرة.')),
           const Gap(10),
           for (final (number, icon, en, ar) in const [
             ('123', LucideIcons.ambulance, 'Ambulance', 'الإسعاف'),
             ('122', LucideIcons.siren, 'Police', 'الشرطة'),
-            ('128', LucideIcons.trafficCone, 'Traffic police', 'المرور'),
             ('180', LucideIcons.flame, 'Fire service', 'المطافئ'),
           ])
             RowItem(
@@ -660,6 +750,9 @@ class _Emergency extends StatelessWidget {
             ),
           const Gap(18),
           NoteStrip(context.t('Sterzo is not an emergency authority. Call these numbers first if anyone is hurt.', 'ستيرزو ليست جهة طوارئ. اتصل بهذه الأرقام أولًا لو فيه إصابات.')),
+          const Gap(10),
+          Text(context.t('Source: UK government travel advice for Egypt, checked December 2026.', 'المصدر: إرشادات السفر لمصر من الحكومة البريطانية، تمت المراجعة في ديسمبر 2026.'),
+              style: TextStyle(fontSize: 12, color: context.c.textMuted, height: 1.5)),
         ],
       );
 }

@@ -1,7 +1,9 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/prisma.js";
 import { seedDemo } from "./demo.js";
-import { seedArticles } from "./articles.js";
+import { seedDemoCare } from "./demo-care.js";
+import { reviewArticles, seedArticles } from "./articles.js";
+import { setUpCron } from "./cron.js";
 
 /**
  * Runs on every deployment, so every step here must be safe to repeat:
@@ -125,6 +127,27 @@ async function moveCoverageDates() {
   }
 }
 
+/** Points are not part of the launch. Balances and history stay in the database; nobody is told about them. */
+async function switchPrivilegesOff() {
+  await prisma.appSetting.upsert({
+    where: { key: "privilegesEnabled" }, update: { value: "false" }, create: { key: "privilegesEnabled", value: "false" },
+  });
+  await prisma.notification.updateMany({
+    where: { type: "INVOICE_REVIEWED", title: { contains: "point" } },
+    data: { title: "Invoice verified", titleAr: "تم اعتماد الفاتورة", deepLink: "/logbook" },
+  });
+  await prisma.notification.deleteMany({ where: { deepLink: { startsWith: "/privileges" } } });
+}
+
+/** Links old Logbook records to their service, so a maintenance rule can count from them. */
+async function linkRecordsToServices() {
+  const services = await prisma.serviceCatalog.findMany({ where: { routeKey: { not: null } } });
+  for (const s of services) {
+    const names = [s.name, ...(s.nameAr ? [s.nameAr] : []), ...(s.routeKey === "ROUTINE" ? ["Service A", "Service B", "Oil Service", "Oil & Filter Service"] : [])];
+    await prisma.logbookRecord.updateMany({ where: { serviceKey: null, recordType: { in: names } }, data: { serviceKey: s.routeKey } });
+  }
+}
+
 async function main() {
   const admin = await prisma.user.findFirst({ where: { accountType: "ADMIN" } });
   if (!admin) {
@@ -144,8 +167,13 @@ async function main() {
   await once("privileges-v2", seedPrivileges);
   await once("coverage-dates", moveCoverageDates);
   await once("articles-v1", seedArticles);
+  await once("articles-v2", reviewArticles);
+  await once("privileges-off", switchPrivilegesOff);
 
   if (process.env.SEED_DEMO !== "false") await once("demo-v2", seedDemo);
+  await once("service-keys", linkRecordsToServices);
+  if (process.env.SEED_DEMO !== "false") await once("demo-v3", seedDemoCare);
+  await setUpCron();
   console.log("Seed completed.");
 }
 

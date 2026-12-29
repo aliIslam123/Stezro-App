@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/labels.dart';
@@ -11,13 +10,8 @@ import '../../core/state.dart';
 import '../../core/theme.dart';
 import '../../core/ui.dart';
 import '../media.dart';
+import '../file_page.dart';
 import 'logbook_tab.dart';
-
-Future<void> openFile(BuildContext context, String? url) async {
-  if (url == null) return;
-  final opened = await launchUrl(Uri.parse(Api.fileUrl(url)), mode: LaunchMode.externalApplication).catchError((_) => false);
-  if (!opened && context.mounted) toast(context, context.t('This file could not be opened.', 'تعذر فتح الملف.'));
-}
 
 const _specAr = {
   'Engine': 'المحرك',

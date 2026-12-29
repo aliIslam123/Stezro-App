@@ -2,7 +2,8 @@
 
 import { useCompletion } from "@/completion";
 import { carName, ltr, useData, useParam, useUi } from "@/ui/core";
-import { Actions, Button, Chip, Facts, List, Load, Note, Page, Panel, send, Split, Tabs, useAsk } from "@/ui/kit";
+import { Actions, Button, Chip, Facts, List, Load, Page, Panel, send, Split, Tabs, useAsk } from "@/ui/kit";
+import { WorkQuotes } from "@/ui/jobs";
 import { useStates } from "@/ui/states";
 
 const GROUPS: Record<string, string[]> = {
@@ -32,21 +33,51 @@ export default function RequestsPage() {
       danger: true,
       run: (v) => send(`/bookings/${b.id}/status`, "PATCH", { ...v, status }),
     });
-  const propose = (b: any) =>
-    ask({
-      title: t("Propose a time and price", "اقتراح موعد وسعر"),
+  const propose = (b: any) => {
+    const moving = b.status === "CONFIRMED";
+    return ask({
+      title: moving ? t("Ask for another time", "طلب موعد آخر") : t("Propose a time and price", "اقتراح موعد وسعر"),
       text: t("The booking is confirmed when the customer accepts.", "يتأكد الحجز عندما يوافق العميل."),
       fields: [
         { name: "date", label: t("Date", "التاريخ"), type: "date", required: true, value: (b.suggestedDate ?? b.preferredDate)?.slice(0, 10) },
         { name: "startTime", label: t("From", "من"), type: "time", required: true, half: true, value: b.suggestedTime ?? b.preferredTime },
         { name: "endTime", label: t("To", "إلى"), type: "time", half: true },
-        { name: "priceEgp", label: t("Total price (EGP)", "السعر الإجمالي (جنيه)"), type: "number", required: true, value: b.proposedPriceEgp ?? b.priceEgp },
-        { name: "note", label: t("What it includes", "ما يشمله السعر"), type: "textarea", rows: 2 },
+        ...(moving && b.priceEgp !== null ? [] : [{ name: "priceEgp", label: t("Total price (EGP)", "السعر الإجمالي (جنيه)"), type: "number" as const, required: true, value: b.proposedPriceEgp ?? b.priceEgp }]),
+        { name: "note", label: moving ? t("Why", "السبب") : t("What it includes", "ما يشمله السعر"), type: "textarea", rows: 2, required: moving },
+        { name: "preparation", label: t("What the customer prepares", "ما يجهزه العميل"), value: b.preparation },
       ],
       submit: t("Send proposal", "إرسال الاقتراح"),
       done: t("Proposal sent to the customer.", "تم إرسال الاقتراح للعميل."),
-      run: (v) => send(`/bookings/${b.id}/propose`, "POST", v),
+      run: (v) => send(`/bookings/${b.id}/propose`, "POST", { ...(moving ? { priceEgp: b.priceEgp } : {}), ...v }),
     });
+  };
+  const extra = (b: any) =>
+    ask({
+      title: t("Ask for extra work", "طلب شغل إضافي"),
+      text: t("Do not start it until the customer approves.", "لا تبدأ فيه قبل موافقة العميل."),
+      fields: [
+        { name: "reason", label: t("What the car needs, and why", "السيارة محتاجة إيه وليه"), type: "textarea", rows: 3, required: true },
+        { name: "additionalEgp", label: t("Added to the price (EGP)", "يُضاف على السعر (جنيه)"), type: "number", required: true, hint: t(`Agreed now: ${egp(b.priceEgp)}`, `المتفق عليه الآن: ${egp(b.priceEgp)}`) },
+        { name: "validHours", label: t("Price is valid for", "السعر ساري لمدة"), type: "select", required: true, value: "48", options: [["4", t("4 hours", "4 ساعات")], ["24", t("1 day", "يوم")], ["48", t("2 days", "يومين")], ["168", t("1 week", "أسبوع")]] },
+        { name: "photoPath", label: t("Photo of the part", "صورة القطعة"), type: "file", accept: "image/jpeg,image/png,image/webp" },
+      ],
+      submit: t("Send for approval", "إرسال للموافقة"),
+      done: t("Sent to the customer.", "تم الإرسال للعميل."),
+      run: (v) => send(`/bookings/${b.id}/work-quotes`, "POST", { ...v, validHours: Number(v.validHours) }),
+    });
+  const delay = (b: any) =>
+    ask({
+      title: t("Tell the customer you are late", "إبلاغ العميل بالتأخير"),
+      fields: [
+        { name: "minutes", label: t("About how long", "حوالي قد إيه"), type: "select", required: true, value: "60", options: [["30", t("30 minutes", "30 دقيقة")], ["60", t("1 hour", "ساعة")], ["120", t("2 hours", "ساعتين")], ["240", t("4 hours", "4 ساعات")], ["1440", t("1 day", "يوم")], ["2880", t("2 days", "يومين")]] },
+        { name: "note", label: t("Why", "السبب"), required: true },
+      ],
+      submit: t("Tell the customer", "إبلاغ العميل"),
+      done: t("The customer was told.", "وصل الإشعار للعميل."),
+      run: (v) => send(`/bookings/${b.id}/delay`, "POST", { ...v, minutes: Number(v.minutes) }),
+    });
+  /** A customer is late only once the time has passed. */
+  const started = (b: any) => (b.startsAt ? new Date(b.startsAt) <= new Date() : true);
 
   return (
     <Page title={t("Requests & Bookings", "الطلبات والحجوزات")} text={t("Reply, receive the car, then complete the service.", "قم بالرد، ثم استلم السيارة، ثم أنهِ الخدمة.")}>
@@ -85,13 +116,16 @@ export default function RequestsPage() {
                           [b.status === "RESCHEDULE_REQUESTED" ? t("New time asked for", "الموعد الجديد المطلوب") : t("Time", "الموعد"), `${date(b.preferredDate)} ${ltr(b.preferredTime)}`],
                           [t("Your proposal", "اقتراحك"), b.status === "PROPOSED" && `${date(b.suggestedDate)} ${ltr(b.suggestedTime)}`],
                           [t("Price", "السعر"), price ? egp(price) : t("You set it", "أنت تحدده")],
+                          [t("Delay you reported", "التأخير الذي أبلغت به"), b.delayMinutes && t(`${b.delayMinutes} min · ${b.delayNote}`, `${b.delayMinutes} دقيقة · ${b.delayNote}`)],
                           [t("Customer note", "ملاحظة العميل"), b.notes],
                           [t("Work done", "ما تم عمله"), b.completionSummary],
                           [t("Completed", "اكتمل"), dateTime(b.completedAt)],
                         ]}
                       />
-                      {b.quotation?.status === "PROVIDED" && <Note>{t(`Waiting for the customer to approve ${egp(b.quotation.amountEgp)}.`, `في انتظار موافقة العميل على ${egp(b.quotation.amountEgp)}.`)}</Note>}
-                      {b.quotation?.status === "CUSTOMER_REJECTED" && <Note>{t("The customer declined the new price. Call them before you continue.", "رفض العميل السعر الجديد. اتصل به قبل الاستكمال.")}</Note>}
+                      <WorkQuotes
+                        items={b.workQuotes}
+                        action={(q) => q.status === "PENDING" && <Button look="text" onClick={() => send(`/bookings/${b.id}/work-quotes/${q.id}/withdraw`, "POST", {})}>{t("Withdraw", "سحب الطلب")}</Button>}
+                      />
                       <Actions>
                         {GROUPS.reply.includes(b.status) && (
                           <>
@@ -109,31 +143,14 @@ export default function RequestsPage() {
                         {b.status === "CONFIRMED" && <Button onClick={() => move(b, "CHECKED_IN")}>{t("Car received", "تم استلام السيارة")}</Button>}
                         {b.status === "CHECKED_IN" && <Button onClick={() => move(b, "IN_PROGRESS")}>{t("Start work", "بدء العمل")}</Button>}
                         {b.status === "IN_PROGRESS" && <Button onClick={() => ask(completion(`/bookings/${b.id}/complete`, { agreed: b.priceEgp, mileage: b.vehicle.mileage, workshop: true }))}>{t("Complete service", "إنهاء الخدمة")}</Button>}
-                        {["CONFIRMED", "CHECKED_IN", "IN_PROGRESS"].includes(b.status) && (
-                          <Button
-                            look="line"
-                            onClick={() =>
-                              ask({
-                                title: t("Ask to change the price", "طلب تغيير السعر"),
-                                text: t("Do not do the extra work until the customer approves.", "لا تبدأ العمل الإضافي قبل موافقة العميل."),
-                                fields: [
-                                  { name: "amountEgp", label: t("New total (EGP)", "الإجمالي الجديد (جنيه)"), type: "number", required: true },
-                                  { name: "description", label: t("What changed", "ما الذي تغير"), type: "textarea", rows: 3, required: true },
-                                ],
-                                submit: t("Send for approval", "إرسال للموافقة"),
-                                done: t("Sent to the customer.", "تم الإرسال للعميل."),
-                                run: (v) => send(`/bookings/${b.id}/quotation`, "POST", v),
-                              })
-                            }
-                          >
-                            {t("Ask to change the price", "طلب تغيير السعر")}
-                          </Button>
-                        )}
+                        {["CHECKED_IN", "IN_PROGRESS"].includes(b.status) && b.priceEgp !== null && <Button look="line" onClick={() => extra(b)}>{t("Ask for extra work", "طلب شغل إضافي")}</Button>}
+                        {["CONFIRMED", "CHECKED_IN", "IN_PROGRESS"].includes(b.status) && <Button look="line" onClick={() => delay(b)}>{t("Report a delay", "إبلاغ عن تأخير")}</Button>}
                         {b.status === "CONFIRMED" && (
                           <>
-                            <Button look="line" onClick={() => ask({ title: t("The customer did not come?", "العميل لم يحضر؟"), text: t("The booking closes as missed and the customer is told.", "سيُغلق الحجز كموعد لم يحضره العميل، وسيصله إشعار."), submit: t("Mark as missed", "تسجيل عدم الحضور"), run: () => move(b, "NO_SHOW") })}>
+                            <Button look="line" onClick={() => propose(b)}>{t("Ask for another time", "طلب موعد آخر")}</Button>
+                            {started(b) && <Button look="line" onClick={() => ask({ title: t("The customer did not come?", "العميل لم يحضر؟"), text: t("The booking closes as missed and the customer is told.", "سيُغلق الحجز كموعد لم يحضره العميل، وسيصله إشعار."), submit: t("Mark as missed", "تسجيل عدم الحضور"), run: () => move(b, "NO_SHOW") })}>
                               {t("Customer did not come", "العميل لم يحضر")}
-                            </Button>
+                            </Button>}
                             <Button look="bad" onClick={() => decline(b, "CANCELLED", t("Cancel booking", "إلغاء الحجز"))}>{t("Cancel booking", "إلغاء الحجز")}</Button>
                           </>
                         )}

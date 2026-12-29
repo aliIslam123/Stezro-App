@@ -1,0 +1,11 @@
+<!-- The Sterzo signature as a plain white status bar icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="1000" android:viewportHeight="1000">
+    <group android:translateX="118" android:translateY="50">
+        <path android:pathData="M360,676 C372,560 379,440 385,345 C394,205 408,60 428,4 C470,90 545,235 594,360 C640,470 655,590 618,665 C570,775 440,846 300,862 C250,867 200,863 152,857"
+            android:strokeColor="#FFFFFFFF" android:strokeWidth="70" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+        <path android:pathData="M10,410 C90,384 250,379 383,374 C500,371 680,370 760,346"
+            android:strokeColor="#FFFFFFFF" android:strokeWidth="70" android:strokeLineCap="round"/>
+    </group>
+</vector>

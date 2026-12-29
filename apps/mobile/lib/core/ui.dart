@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'api.dart';
+import 'brand.dart';
 import 'format.dart';
 import 'theme.dart';
 
@@ -48,8 +50,7 @@ class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.height = 110});
 
   @override
-  Widget build(BuildContext context) =>
-      ExcludeSemantics(child: Image.asset('assets/images/mark-${context.isDark ? 'gold' : 'black'}.png', height: height));
+  Widget build(BuildContext context) => ExcludeSemantics(child: Image.asset('assets/images/mark-${context.isDark ? 'gold' : 'black'}.png', height: height));
 }
 
 class Chevron extends StatelessWidget {
@@ -89,38 +90,52 @@ class SterzoNav extends StatelessWidget {
         top: false,
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
-          child: Row(
-            children: [
-              for (final (i, (icon, label)) in items.indexed)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: i == active,
-                    child: InkResponse(
-                      onTap: () => context.go(tabs[i]),
-                      radius: 40,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 10, bottom: 8),
-                        child: Builder(builder: (context) {
-                          final color = i != active ? c.textSecondary : (i == 2 ? c.pulse : c.accent);
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              AppIcon(icon, color: color),
-                              const SizedBox(height: 4),
-                              Text(
-                                label,
-                                maxLines: 1,
-                                style: TextStyle(fontSize: 11, color: color, fontWeight: i == active ? FontWeight.w600 : FontWeight.w500),
-                              ),
-                            ],
-                          );
-                        }),
-                      ),
-                    ),
-                  ),
+          child: LayoutBuilder(
+            builder: (context, box) => Stack(
+              children: [
+                // A fine line travels to the chosen tab.
+                AnimatedPositionedDirectional(
+                  duration: Duration(milliseconds: context.reduceMotion ? 0 : 320),
+                  curve: Curves.easeOutCubic,
+                  top: 0,
+                  start: box.maxWidth / 5 * active + box.maxWidth / 10 - 14,
+                  child: Container(width: 28, height: 2, decoration: BoxDecoration(color: active == 2 ? c.pulse : c.accent, borderRadius: BorderRadius.circular(2))),
                 ),
-            ],
+                Row(
+                  children: [
+                    for (final (i, (icon, label)) in items.indexed)
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          selected: i == active,
+                          child: InkResponse(
+                            onTap: () => context.go(tabs[i]),
+                            radius: 40,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 10, bottom: 8),
+                              child: Builder(builder: (context) {
+                                final color = i != active ? c.textSecondary : (i == 2 ? c.pulse : c.accent);
+                                return Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    AppIcon(icon, color: color),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      label,
+                                      maxLines: 1,
+                                      style: TextStyle(fontSize: 11, color: color, fontWeight: i == active ? FontWeight.w600 : FontWeight.w500),
+                                    ),
+                                  ],
+                                );
+                              }),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -256,6 +271,16 @@ class Skeleton extends StatefulWidget {
 }
 
 class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
+  // A quick answer shows no placeholder at all, so pages do not flicker.
+  bool _late = false;
+  late final Timer _wait = Timer(const Duration(milliseconds: 220), () => mounted ? setState(() => _late = true) : null);
+
+  @override
+  void initState() {
+    super.initState();
+    _wait;
+  }
+
   late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900), lowerBound: .45);
 
   @override
@@ -266,6 +291,7 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
 
   @override
   void dispose() {
+    _wait.cancel();
     _pulse.dispose();
     super.dispose();
   }
@@ -281,6 +307,7 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
             decoration: BoxDecoration(color: context.c.border.withValues(alpha: .45), borderRadius: BorderRadius.circular(8)),
           ),
         );
+    if (!_late) return const SizedBox(height: 300);
     return Semantics(
       label: context.t('Loading', 'جارٍ التحميل'),
       child: FadeTransition(
@@ -734,13 +761,7 @@ class _ActionButtonState extends State<ActionButton> {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        if (_busy)
-          SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2, color: widget.look == ButtonLook.primary ? Theme.of(context).colorScheme.onPrimary : null),
-          )
-        else if (widget.icon != null)
-          Icon(widget.icon, size: 19),
+        if (_busy) SterzoLoader(size: 24, color: widget.look == ButtonLook.primary ? Theme.of(context).colorScheme.onPrimary : null) else if (widget.icon != null) Icon(widget.icon, size: 19),
         if (_busy || widget.icon != null) const SizedBox(width: 10),
         Flexible(child: Text(widget.label, textAlign: TextAlign.center)),
       ],
@@ -806,9 +827,7 @@ class RemoteImage extends StatelessWidget {
       semanticLabel: label,
       excludeFromSemantics: label == null,
       errorBuilder: (_, __, ___) => empty,
-      frameBuilder: (_, child, frame, sync) => sync
-          ? child
-          : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 300), curve: Curves.easeOut, child: child),
+      frameBuilder: (_, child, frame, sync) => sync ? child : AnimatedOpacity(opacity: frame == null ? 0 : 1, duration: const Duration(milliseconds: 300), curve: Curves.easeOut, child: child),
     );
   }
 }
@@ -823,7 +842,6 @@ class VehicleLine extends StatelessWidget {
   const VehicleLine(this.vehicle, {super.key});
 
   @override
-  Widget build(BuildContext context) => vehicle == null
-      ? const SizedBox.shrink()
-      : Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(vehicleLine(vehicle), style: TextStyle(fontSize: 14, color: context.c.textSecondary)));
+  Widget build(BuildContext context) =>
+      vehicle == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(vehicleLine(vehicle), style: TextStyle(fontSize: 14, color: context.c.textSecondary)));
 }

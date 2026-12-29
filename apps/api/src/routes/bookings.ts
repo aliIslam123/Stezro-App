@@ -3,14 +3,15 @@ import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { authenticate, requireRole } from "../lib/auth.js";
-import { createNotification, recordAuditLog } from "../lib/audit.js";
+import { createNotification, recordAuditLog, resolveActions, type NotificationInput } from "../lib/audit.js";
 import { applyCompletion, completionSchema } from "../lib/completion.js";
 import { fail, forbidden, notFound } from "../lib/errors.js";
 import { assertOwnUpload, fileUrl } from "../lib/files.js";
 import { realtimeHub } from "../lib/realtime.js";
 import { reference } from "../lib/reference.js";
 import { ownedVehicle, syncPulse } from "../lib/ownership.js";
-import { cairoNow, cairoToday, ensureSlots, hhmm, isoDate, releaseSlot, reserveSlot } from "../lib/slots.js";
+import { bookingStart, syncBookingReminders } from "../lib/schedule.js";
+import { cairoNow, ensureSlots, hhmm, isoDate, releaseSlot, reserveSlot } from "../lib/slots.js";
 
 /** Simple status moves. Proposing, accepting and completing have their own endpoints. */
 const TRANSITIONS: Record<string, Record<string, string[]>> = {
@@ -54,19 +55,29 @@ const bookingInclude = {
   partner: { select: { id: true, userId: true, businessName: true, businessNameAr: true, phone: true, coverPath: true } },
   branch: true,
   service: true,
-  quotation: true,
+  workQuotes: { orderBy: { version: "desc" as const } },
   slot: { select: { endTime: true } },
   statusHistory: { orderBy: { createdAt: "desc" as const } },
 } satisfies Prisma.BookingInclude;
 
 type FullBooking = Prisma.BookingGetPayload<{ include: typeof bookingInclude }>;
 
+/** An unanswered quote past its date can no longer be approved. */
+const quoteStatus = (q: { status: string; expiresAt: Date }) => (q.status === "PENDING" && q.expiresAt < new Date() ? "EXPIRED" : q.status);
+
 const CLOSED = ["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW"];
 
 function view(b: FullBooking, role: string) {
-  const { partner, slot, customer, ...rest } = b;
+  const { partner, slot, customer, workQuotes, ...rest } = b;
   return {
     ...rest,
+    startsAt: bookingStart(b),
+    workQuotes: workQuotes.map(({ photoPath, consentNote, respondedById: _by, ...q }) => ({
+      ...q,
+      status: quoteStatus(q),
+      photoUrl: fileUrl(photoPath),
+      consentNote: role === "ADMIN" ? consentNote : null,
+    })),
     endTime: slot?.endTime ?? null,
     partner: {
       id: partner.id,
@@ -84,6 +95,17 @@ function view(b: FullBooking, role: string) {
   };
 }
 
+/** 120 minutes reads as "2 hours", "ساعتين". */
+function delayWords(minutes: number): [string, string] {
+  const [size, en, one, two, few, many] =
+    minutes >= 1440 ? [1440, "day", "يوم", "يومين", "أيام", "يوم"] as const
+    : minutes >= 60 ? [60, "hour", "ساعة", "ساعتين", "ساعات", "ساعة"] as const
+    : [1, "minute", "دقيقة", "دقيقتين", "دقائق", "دقيقة"] as const;
+  const n = Math.round((minutes / size) * 2) / 2;
+  const ar = n === 1 ? one : n === 2 ? two : `${n} ${n >= 3 && n <= 10 && Number.isInteger(n) ? few : many}`;
+  return [`${n} ${en}${n === 1 ? "" : "s"}`, ar];
+}
+
 async function loadBooking(id: string, user: { accountType: string; customerId?: string; partnerId?: string }) {
   const booking = (await prisma.booking.findUnique({ where: { id }, include: bookingInclude })) ?? notFound("Booking");
   if (user.accountType === "CUSTOMER" && booking.customerId !== user.customerId) forbidden();
@@ -97,8 +119,9 @@ function broadcast(b: { id: string; partnerId: string; customer: { user: { id: s
   realtimeHub.publish({ type, targetUserIds: [b.customer.user.id], payload });
 }
 
-const toCustomer = (b: FullBooking, title: string, titleAr: string, body?: string, bodyAr?: string) =>
+const toCustomer = (b: FullBooking, title: string, titleAr: string, body?: string, bodyAr?: string, extra: Partial<NotificationInput> = {}) =>
   createNotification({
+    vehicleId: b.vehicleId,
     userId: b.customer.user.id,
     type: "BOOKING_UPDATED",
     title,
@@ -107,9 +130,10 @@ const toCustomer = (b: FullBooking, title: string, titleAr: string, body?: strin
     bodyAr: bodyAr ?? `${b.service.nameAr ?? b.service.name} لدى ${b.partner.businessNameAr ?? b.partner.businessName}.`,
     deepLink: `/bookings/${b.id}`,
     referenceId: b.id,
+    ...extra,
   });
 
-const toPartner = (b: FullBooking, title: string, titleAr: string) =>
+const toPartner = (b: FullBooking, title: string, titleAr: string, extra: Partial<NotificationInput> = {}) =>
   createNotification({
     userId: b.partner.userId,
     type: "BOOKING_UPDATED",
@@ -119,7 +143,21 @@ const toPartner = (b: FullBooking, title: string, titleAr: string) =>
     bodyAr: `${b.reference} · ${b.service.nameAr ?? b.service.name} · ${b.vehicle.make} ${b.vehicle.model}`,
     deepLink: `/requests?id=${b.id}`,
     referenceId: b.id,
+    ...extra,
   });
+
+const egp = (n: number) => n.toLocaleString("en");
+
+/** The immediate confirmation. Reminders follow later from the schedule. */
+function tellConfirmed(b: FullBooking) {
+  const when = `${b.preferredDate} ${b.preferredTime}`;
+  return toCustomer(b, ...STATUS_COPY.CONFIRMED, `${when} · ${b.service.name}, ${b.partner.businessName}.`, `${when} · ${b.service.nameAr ?? b.service.name}، ${b.partner.businessNameAr ?? b.partner.businessName}.`);
+}
+
+/** Sterzo may act for a customer or partner by phone, but never without writing down why. */
+function coordinationNote(role: string, note?: string) {
+  if (role === "ADMIN" && !note) fail(400, "NOTE_REQUIRED", "Write how this was agreed", "اكتب كيف تم الاتفاق على ذلك");
+}
 
 /** Moves a booking only if nobody else moved it first, and writes the history line. */
 async function move(
@@ -296,6 +334,8 @@ export async function bookingRoutes(app: FastifyInstance) {
           preferredTime: slot?.startTime ?? "",
           priceEgp: price,
           notes: body.notes,
+          preparation: offer!.preparation,
+          expectedMinutes: offer!.durationMinutes,
           maintenanceEventId: body.maintenanceEventId,
         },
       });
@@ -304,7 +344,9 @@ export async function bookingRoutes(app: FastifyInstance) {
     });
 
     const booking = await prisma.booking.findUniqueOrThrow({ where: { id }, include: bookingInclude });
-    await toPartner(booking, instant ? "New confirmed booking" : "New service request", instant ? "حجز مؤكد جديد" : "طلب خدمة جديد");
+    await toPartner(booking, instant ? "New confirmed booking" : "New service request", instant ? "حجز مؤكد جديد" : "طلب خدمة جديد", { isAction: !instant });
+    if (instant) await tellConfirmed(booking);
+    await syncBookingReminders(id);
     broadcast(booking, "booking.created");
     return reply.code(201).send(view(booking, "CUSTOMER"));
   });
@@ -350,6 +392,10 @@ export async function bookingRoutes(app: FastifyInstance) {
       fail(400, "PROPOSAL_REQUIRED", "Propose a time and price first, then the customer confirms", "اقترح موعدًا وسعرًا أولًا ثم يؤكد العميل");
     }
 
+    if (body.status === "NO_SHOW" && (bookingStart(b)?.getTime() ?? 0) > Date.now()) {
+      fail(400, "TOO_EARLY", "The appointment time has not come yet", "لم يحن وقت الموعد بعد");
+    }
+
     await prisma.$transaction(async (tx) => {
       const ends = ["REJECTED", "CANCELLED"].includes(body.status);
       await move(tx, b, body.status, request.user.userId, {
@@ -367,13 +413,18 @@ export async function bookingRoutes(app: FastifyInstance) {
       afterData: { status: body.status, reason: body.reason },
     });
     const [title, titleAr] = STATUS_COPY[body.status];
+    await syncBookingReminders(id);
+    // An extra-work question stays open while the job moves on.
+    const waiting = !CLOSED.includes(body.status) && b.workQuotes.some((q) => quoteStatus(q) === "PENDING");
+    await resolveActions(id, waiting ? b.partner.userId : undefined);
     if (role === "CUSTOMER") await toPartner(b, title, titleAr);
-    else await toCustomer(b, title, titleAr);
+    else if (body.status === "CONFIRMED") await tellConfirmed(await loadBooking(id, request.user));
+    else await toCustomer(b, title, titleAr, body.reason, body.reason);
     broadcast(b, "booking.updated");
     return view(await loadBooking(id, request.user), role);
   });
 
-  app.post("/bookings/:id/propose", { preHandler: [requireRole("PARTNER")] }, async (request) => {
+  app.post("/bookings/:id/propose", { preHandler: [requireRole("PARTNER", "ADMIN")] }, async (request) => {
     const { id } = request.params as { id: string };
     const body = z
       .object({
@@ -382,25 +433,39 @@ export async function bookingRoutes(app: FastifyInstance) {
         endTime: z.string().regex(hhmm).optional(),
         priceEgp: z.number().positive().max(5_000_000),
         note: z.string().trim().max(500).optional(),
+        preparation: z.string().trim().max(300).optional(),
+        expectedMinutes: z.number().int().min(5).max(43_200).optional(),
       })
       .parse(request.body);
+    const role = request.user.accountType;
+    coordinationNote(role, body.note);
     const b = await loadBooking(id, request.user);
-    if (!["PENDING_PARTNER_CONFIRMATION", "PROPOSED", "RESCHEDULE_REQUESTED"].includes(b.status)) {
+    // Moving a confirmed appointment changes its time only. A new price has its own approval.
+    const price = b.status === "CONFIRMED" ? b.priceEgp : body.priceEgp;
+    if (!["PENDING_PARTNER_CONFIRMATION", "PROPOSED", "RESCHEDULE_REQUESTED", "CONFIRMED"].includes(b.status)) {
       fail(400, "INVALID_STATUS_TRANSITION", "This request is no longer open for a proposal", "لا يمكن اقتراح موعد لهذا الطلب الآن");
     }
-    if (body.date < cairoToday()) fail(400, "PAST_DATE", "Choose a future date", "اختر تاريخًا قادمًا");
+    if (`${body.date}T${body.startTime}` < cairoNow()) fail(400, "PAST_DATE", "Choose a future date", "اختر تاريخًا قادمًا");
     await prisma.$transaction((tx) =>
       move(tx, b, "PROPOSED", request.user.userId, {
         suggestedDate: body.date,
         suggestedTime: body.startTime,
         suggestedEndTime: body.endTime ?? null,
-        proposedPriceEgp: body.priceEgp,
+        proposedPriceEgp: price,
         proposalNote: body.note ?? null,
+        ...(body.preparation ? { preparation: body.preparation } : {}),
+        ...(body.expectedMinutes ? { expectedMinutes: body.expectedMinutes } : {}),
       })
     );
-    await toCustomer(b, ...STATUS_COPY.PROPOSED, `${body.date} ${body.startTime} · EGP ${body.priceEgp.toLocaleString("en")}`, `${body.date} ${body.startTime} · ${body.priceEgp.toLocaleString("en")} جنيه`);
+    await syncBookingReminders(id);
+    await resolveActions(id);
+    await recordAuditLog({ actorId: request.user.userId, action: "BOOKING_PROPOSED", entityType: "Booking", entityId: id, beforeData: { status: b.status }, afterData: body });
+    const amount = price === null ? "" : ` · EGP ${egp(price)}`;
+    const amountAr = price === null ? "" : ` · ${egp(price)} جنيه`;
+    const [title, titleAr] = b.status === "CONFIRMED" ? ["The workshop asks for another time", "المركز يطلب موعدًا آخر"] : STATUS_COPY.PROPOSED;
+    await toCustomer(b, title, titleAr, `${body.date} ${body.startTime}${amount}`, `${body.date} ${body.startTime}${amountAr}`, { isAction: true });
     broadcast(b, "booking.updated");
-    return view(await loadBooking(id, request.user), "PARTNER");
+    return view(await loadBooking(id, request.user), role);
   });
 
   app.post("/bookings/:id/proposal/accept", { preHandler: [requireRole("CUSTOMER")] }, async (request) => {
@@ -426,7 +491,10 @@ export async function bookingRoutes(app: FastifyInstance) {
         priceEgp: b.proposedPriceEgp,
       });
     });
+    const confirmed = await loadBooking(id, request.user);
     await toPartner(b, "Proposal accepted", "وافق العميل على الموعد");
+    await tellConfirmed(confirmed);
+    await syncBookingReminders(id);
     broadcast(b, "booking.updated");
     return view(await loadBooking(id, request.user), "CUSTOMER");
   });
@@ -458,47 +526,132 @@ export async function bookingRoutes(app: FastifyInstance) {
         }, body.note);
       }
     });
-    await toPartner(b, "Customer asked for another time", "العميل طلب موعدًا آخر");
+    const moved = await loadBooking(id, request.user);
+    if (moved.status === "CONFIRMED") {
+      await toPartner(moved, "Customer moved the appointment", "العميل غيّر الموعد");
+      await tellConfirmed(moved);
+    } else {
+      await resolveActions(id);
+      await toPartner(b, "Customer asked for another time", "العميل طلب موعدًا آخر", { isAction: true });
+    }
+    await syncBookingReminders(id);
     broadcast(b, "booking.updated");
     return view(await loadBooking(id, request.user), "CUSTOMER");
   });
 
   // ---------- Extra work: a new price always needs the customer's approval ----------
 
-  app.post("/bookings/:id/quotation", { preHandler: [requireRole("PARTNER")] }, async (request) => {
+  app.post("/bookings/:id/work-quotes", { preHandler: [requireRole("PARTNER")] }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const body = z.object({ amountEgp: z.number().positive().max(5_000_000), description: z.string().trim().min(3).max(500) }).parse(request.body);
+    const body = z
+      .object({
+        reason: z.string().trim().min(5).max(500),
+        additionalEgp: z.number().positive().max(5_000_000),
+        photoPath: z.string().optional(),
+        validHours: z.number().int().min(1).max(336).default(48),
+      })
+      .parse(request.body);
+    assertOwnUpload(body.photoPath, request.user.userId);
     const b = await loadBooking(id, request.user);
     if (!["CONFIRMED", "CHECKED_IN", "IN_PROGRESS"].includes(b.status)) {
       fail(400, "INVALID_STATUS_TRANSITION", "Send the price with your proposal instead", "أرسل السعر مع اقتراح الموعد");
     }
-    const quotation = await prisma.quotation.upsert({
-      where: { bookingId: id },
-      update: { ...body, status: "PROVIDED" },
-      create: { ...body, bookingId: id, partnerId: b.partnerId, status: "PROVIDED" },
+    const original = b.priceEgp ?? 0;
+    const quote = await prisma.$transaction(async (tx) => {
+      await tx.workQuote.updateMany({ where: { bookingId: id, status: "PENDING" }, data: { status: "SUPERSEDED" } });
+      return tx.workQuote.create({
+        data: {
+          bookingId: id,
+          version: (b.workQuotes[0]?.version ?? 0) + 1,
+          reason: body.reason,
+          originalEgp: original,
+          additionalEgp: body.additionalEgp,
+          totalEgp: original + body.additionalEgp,
+          photoPath: body.photoPath,
+          expiresAt: new Date(Date.now() + body.validHours * 3_600_000),
+        },
+      });
     });
+    await recordAuditLog({ actorId: request.user.userId, action: "EXTRA_WORK_SENT", entityType: "Booking", entityId: id, afterData: quote });
     await toCustomer(
       b,
-      "Price change needs your approval",
-      "تغيير في السعر يحتاج موافقتك",
-      `${b.partner.businessName}: EGP ${body.amountEgp.toLocaleString("en")}. ${body.description}`,
-      `${b.partner.businessNameAr ?? b.partner.businessName}: ${body.amountEgp.toLocaleString("en")} جنيه. ${body.description}`
+      "Extra work needs your approval",
+      "شغل إضافي يحتاج موافقتك",
+      `${b.partner.businessName}: ${body.reason} +EGP ${egp(body.additionalEgp)}, total EGP ${egp(quote.totalEgp)}.`,
+      `${b.partner.businessNameAr ?? b.partner.businessName}: ${body.reason} +${egp(body.additionalEgp)} جنيه، الإجمالي ${egp(quote.totalEgp)} جنيه.`,
+      { isAction: true }
     );
     broadcast(b, "booking.updated");
-    return quotation;
+    return reply.code(201).send(view(await loadBooking(id, request.user), "PARTNER"));
   });
 
-  app.patch("/bookings/:id/quotation/respond", { preHandler: [requireRole("CUSTOMER")] }, async (request) => {
-    const { id } = request.params as { id: string };
-    const body = z.object({ decision: z.enum(["CUSTOMER_APPROVED", "CUSTOMER_REJECTED"]) }).parse(request.body);
+  app.post("/bookings/:id/work-quotes/:quoteId/withdraw", { preHandler: [requireRole("PARTNER")] }, async (request) => {
+    const { id, quoteId } = request.params as { id: string; quoteId: string };
     const b = await loadBooking(id, request.user);
-    const changed = await prisma.quotation.updateMany({ where: { bookingId: id, status: "PROVIDED" }, data: { status: body.decision } });
-    if (changed.count === 0) notFound("Quotation");
-    const approved = body.decision === "CUSTOMER_APPROVED";
-    if (approved) await prisma.booking.update({ where: { id }, data: { priceEgp: b.quotation!.amountEgp } });
-    await toPartner(b, approved ? "New price approved" : "New price declined", approved ? "وافق العميل على السعر الجديد" : "رفض العميل السعر الجديد");
+    const done = await prisma.workQuote.updateMany({ where: { id: quoteId, bookingId: id, status: "PENDING" }, data: { status: "WITHDRAWN" } });
+    if (done.count === 0) fail(409, "STATE_CHANGED", "This quote was already answered", "تم الرد على هذا العرض بالفعل");
+    await resolveActions(id, b.customer.user.id);
     broadcast(b, "booking.updated");
-    return view(await loadBooking(id, request.user), "CUSTOMER");
+    return view(await loadBooking(id, request.user), "PARTNER");
+  });
+
+  /** The customer answers in the app. Sterzo may record an answer given by phone, with a note saying how. */
+  app.post("/bookings/:id/work-quotes/:quoteId/respond", { preHandler: [requireRole("CUSTOMER", "ADMIN")] }, async (request) => {
+    const { id, quoteId } = request.params as { id: string; quoteId: string };
+    const body = z.object({ approve: z.boolean(), consentNote: z.string().trim().max(500).optional() }).parse(request.body);
+    const role = request.user.accountType;
+    coordinationNote(role, body.consentNote);
+    const b = await loadBooking(id, request.user);
+    if (CLOSED.includes(b.status)) fail(409, "STATE_CHANGED", "This job has ended", "انتهت هذه المهمة");
+    const quote = b.workQuotes.find((q) => q.id === quoteId) ?? notFound("Quote");
+    await prisma.$transaction(async (tx) => {
+      const done = await tx.workQuote.updateMany({
+        where: { id: quoteId, status: "PENDING", expiresAt: { gt: new Date() } },
+        data: {
+          status: body.approve ? "APPROVED" : "DECLINED",
+          respondedAt: new Date(),
+          respondedById: request.user.userId,
+          consentNote: role === "ADMIN" ? body.consentNote : null,
+        },
+      });
+      if (done.count === 0) fail(409, "QUOTE_CLOSED", "This quote has expired or was replaced", "انتهت صلاحية هذا العرض أو تم استبداله");
+      if (body.approve) await tx.booking.update({ where: { id }, data: { priceEgp: quote.totalEgp } });
+    });
+    await resolveActions(id, b.customer.user.id);
+    await recordAuditLog({
+      actorId: request.user.userId,
+      action: body.approve ? "EXTRA_WORK_APPROVED" : "EXTRA_WORK_DECLINED",
+      entityType: "Booking",
+      entityId: id,
+      beforeData: { priceEgp: b.priceEgp },
+      afterData: { version: quote.version, totalEgp: quote.totalEgp, consentNote: body.consentNote },
+    });
+    await toPartner(b, body.approve ? "Extra work approved" : "Extra work declined", body.approve ? "وافق العميل على الشغل الإضافي" : "رفض العميل الشغل الإضافي");
+    broadcast(b, "booking.updated");
+    return view(await loadBooking(id, request.user), role);
+  });
+
+  /** A delay the partner states. Nothing here is estimated by the system. */
+  app.post("/bookings/:id/delay", { preHandler: [requireRole("PARTNER", "ADMIN")] }, async (request) => {
+    const { id } = request.params as { id: string };
+    const body = z.object({ minutes: z.number().int().min(5).max(20_160), note: z.string().trim().min(3).max(300) }).parse(request.body);
+    const b = await loadBooking(id, request.user);
+    if (!["CONFIRMED", "CHECKED_IN", "IN_PROGRESS"].includes(b.status)) {
+      fail(400, "INVALID_STATUS_TRANSITION", "This step is not available for the booking now", "هذه الخطوة غير متاحة للحجز الآن");
+    }
+    await prisma.booking.update({ where: { id }, data: { delayMinutes: body.minutes, delayNote: body.note, delayedAt: new Date() } });
+    const [en, ar] = delayWords(body.minutes);
+    await toCustomer(
+      b,
+      `Delay of about ${en}`,
+      `تأخير حوالي ${ar}`,
+      `${b.partner.businessName}: ${body.note}`,
+      `${b.partner.businessNameAr ?? b.partner.businessName}: ${body.note}`,
+      { priority: 2 }
+    );
+    await recordAuditLog({ actorId: request.user.userId, action: "BOOKING_DELAYED", entityType: "Booking", entityId: id, afterData: body });
+    broadcast(b, "booking.updated");
+    return view(await loadBooking(id, request.user), request.user.accountType);
   });
 
   // ---------- Completion ----------
@@ -520,6 +673,8 @@ export async function bookingRoutes(app: FastifyInstance) {
       );
     }
     await prisma.$transaction(async (tx) => {
+      // Work the customer never approved ends with the job.
+      await tx.workQuote.updateMany({ where: { bookingId: id, status: "PENDING" }, data: { status: "WITHDRAWN" } });
       await move(tx, b, "COMPLETED", request.user.userId, {
         completedAt: new Date(),
         finalAmountEgp: body.finalAmountEgp,
@@ -542,6 +697,7 @@ export async function bookingRoutes(app: FastifyInstance) {
         body
       );
     });
+    await syncBookingReminders(id);
     await syncPulse(b.vehicleId);
     await recordAuditLog({ actorId: request.user.userId, action: "BOOKING_COMPLETED", entityType: "Booking", entityId: id, afterData: body });
     await toCustomer(b, ...STATUS_COPY.COMPLETED);

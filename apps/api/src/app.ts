@@ -18,6 +18,7 @@ import { partnerRoutes } from "./routes/partner.js";
 import { adminRoutes } from "./routes/admin.js";
 import { productRoutes } from "./routes/products.js";
 import { supportRoutes } from "./routes/support.js";
+import { careRoutes } from "./routes/care.js";
 import { ApiError } from "./lib/errors.js";
 
 export async function buildApp() {
@@ -112,6 +113,7 @@ export async function buildApp() {
       await v1.register(notificationsFilesRoutes);
       await v1.register(productRoutes);
       await v1.register(supportRoutes);
+      await v1.register(careRoutes);
       await v1.register(partnerRoutes);
       await v1.register(adminRoutes);
     },

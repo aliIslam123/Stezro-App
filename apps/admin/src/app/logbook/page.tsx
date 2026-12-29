@@ -9,19 +9,29 @@ import { useStates } from "@/ui/states";
 const WAITING = ["SUBMITTED", "UNDER_REVIEW"];
 
 export default function LogbookPage() {
-  const { t, date, dateTime, km } = useUi();
+  const { t, pick, date, dateTime, km } = useUi();
   const { state } = useStates();
   const [tab, setTab] = useParam("tab");
   const [id, setId] = useParam("id");
   const [addFor, setAddFor] = useParam("add");
   const data = useData("/admin/logbook");
   const vehicles = useData<{ items: any[] }>("/admin/vehicles", 120);
+  const rules = useData<{ services: { routeKey: string; name: string; nameAr: string }[] }>("/admin/rules", 300);
   const [dialog, ask] = useAsk();
   const view = tab ?? "review";
 
   const source = (s: string) =>
     ({ OWNER: t("Sent by the owner", "أرسله المالك"), PARTNER: t("Sent by the partner", "أرسله الشريك"), INSPECTION: t("From inspection", "من الفحص") })[s] ?? t("Recorded by Sterzo", "سجلته ستيرزو");
 
+  // Maintenance rules count from records linked to the same work.
+  const work = {
+    name: "serviceKey",
+    label: t("Counts for", "يُحسب لخدمة"),
+    type: "select" as const,
+    clears: true,
+    options: [["", t("Nothing", "لا شيء")], ...(rules.data?.services ?? []).map((s) => [s.routeKey, pick(s.name, s.nameAr)])] as [string, string][],
+    hint: t("Pulse counts the next service from this record.", "يحسب النبض الخدمة القادمة من هذا السجل."),
+  };
   const add = (vehicleId?: string) =>
     ask({
       title: t("Add record", "إضافة سجل"),
@@ -32,6 +42,7 @@ export default function LogbookPage() {
         { name: "recordDate", label: t("Date", "التاريخ"), type: "date", required: true, half: true },
         { name: "mileage", label: t("Mileage (km)", "قراءة العداد (كم)"), type: "number", required: true, half: true },
         { name: "providerName", label: t("Done by", "الجهة المنفذة"), value: "Sterzo", required: true },
+        work,
         { name: "notes", label: t("Details", "التفاصيل"), type: "textarea" },
         { name: "documentPath", label: t("Document", "المستند"), type: "file" },
       ],
@@ -110,7 +121,18 @@ export default function LogbookPage() {
                       <Photos urls={record.photos} />
                       {WAITING.includes(record.verificationStatus) && (
                         <Actions>
-                          <Button onClick={() => send(`/admin/logbook/${record.id}/review`, "PATCH", { verificationStatus: "VERIFIED" }).then(() => setId(null))}>{t("Verify record", "اعتماد السجل")}</Button>
+                          <Button
+                            onClick={() =>
+                              ask({
+                                title: t("Verify record", "اعتماد السجل"),
+                                fields: [{ ...work, value: record.serviceKey ?? "" }],
+                                submit: t("Verify record", "اعتماد السجل"),
+                                run: (b) => send(`/admin/logbook/${record.id}/review`, "PATCH", { ...b, verificationStatus: "VERIFIED" }),
+                              })
+                            }
+                          >
+                            {t("Verify record", "اعتماد السجل")}
+                          </Button>
                           <Button look="line" onClick={() => review(record, "NEEDS_UPDATE", t("Ask for changes", "طلب تعديل"), t("The owner can correct it and send it again.", "يمكن للمالك تصحيحه وإرساله مرة أخرى."))}>
                             {t("Ask for changes", "طلب تعديل")}
                           </Button>
