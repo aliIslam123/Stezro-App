@@ -286,12 +286,9 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.post("/device-token", { preHandler: [authenticate] }, async (request) => {
-    const body = z.object({ token: z.string().min(10), platform: z.enum(["ios", "android", "web"]) }).parse(request.body);
-    await prisma.deviceToken.upsert({
-      where: { token: body.token },
-      update: { userId: request.user.userId, platform: body.platform },
-      create: { userId: request.user.userId, token: body.token, platform: body.platform },
-    });
+    const body = z.object({ token: z.string().min(10), platform: z.enum(["ios", "android", "web"]), locale: z.enum(["en", "ar"]).default("en") }).parse(request.body);
+    const data = { userId: request.user.userId, platform: body.platform, locale: body.locale, sessionVersion: request.user.v ?? 0 };
+    await prisma.deviceToken.upsert({ where: { token: body.token }, update: data, create: { ...data, token: body.token } });
     return { success: true };
   });
 

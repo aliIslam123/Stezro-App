@@ -33,3 +33,6 @@ Thumbs.db
 # Local development database & uploads
 apps/api/.local-db/
 apps/api/storage/
+# Firebase private keys
+*firebase-adminsdk*.json
+srezro-app-*.json

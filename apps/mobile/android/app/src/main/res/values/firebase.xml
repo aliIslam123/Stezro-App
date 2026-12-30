@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Which Firebase app this is. These values identify the app and are inside every APK; they are not secrets. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:1003317585010:android:f69bfe7495b3f7769d4eeb</string>
+    <string name="gcm_defaultSenderId" translatable="false">1003317585010</string>
+    <string name="google_api_key" translatable="false">AIzaSyChKVlVJWTcAYOrs9zHAVChaGIRDMy17Zo</string>
+    <string name="project_id" translatable="false">srezro-app</string>
+</resources>

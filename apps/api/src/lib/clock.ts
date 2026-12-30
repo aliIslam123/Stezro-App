@@ -1,6 +1,7 @@
 /** Local wall-clock times ("2026-12-31", "14:30") and the real moment they stand for. */
 export const CAIRO = "Africa/Cairo";
 export const MINUTE = 60_000;
+export const DAY_MS = 24 * 60 * MINUTE;
 
 /** "YYYY-MM-DDTHH:mm" as a clock on the wall in that zone shows it. */
 export function localStamp(at: Date, zone = CAIRO): string {
@@ -42,4 +43,11 @@ export function isZone(zone: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Ordinary phone alerts wait for the morning; urgent ones and times the owner chose do not. */
+export function isQuiet(from: string, to: string, now = new Date()): boolean {
+  const time = localStamp(now, CAIRO).slice(11);
+  if (from === to) return false;
+  return from < to ? time >= from && time < to : time >= from || time < to;
 }

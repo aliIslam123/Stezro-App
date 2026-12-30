@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma.js";
+import { pushWaiting } from "./push.js";
 import { realtimeHub } from "./realtime.js";
 
 export async function recordAuditLog(params: {
@@ -55,6 +56,7 @@ export async function createNotification(params: NotificationInput) {
     targetUserIds: [params.userId],
     payload: { notification: notif },
   });
+  await pushWaiting(notif.id);
   return notif;
 }
 

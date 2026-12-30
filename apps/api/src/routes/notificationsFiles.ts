@@ -3,9 +3,8 @@ import type { FastifyInstance } from "fastify";
 import { prisma } from "../lib/prisma.js";
 import { assertLiveSession, authenticate, requireRole, verifyFileAccessToken, type JwtUserPayload } from "../lib/auth.js";
 import { fileUrl, uploadFolder } from "../lib/files.js";
-import { DAY } from "../lib/ownership.js";
-import { isQuiet, lastRun, tick } from "../lib/schedule.js";
-import { getSettings } from "../lib/settings.js";
+import { alertable, claimAlert } from "../lib/push.js";
+import { lastRun, tick } from "../lib/schedule.js";
 import { realtimeHub } from "../lib/realtime.js";
 import { getObject, putObject } from "../lib/storage.js";
 
@@ -64,30 +63,12 @@ export async function notificationsFilesRoutes(app: FastifyInstance) {
   /** New messages for the phone's own notification area. Each one is handed over once. */
   app.post("/notifications/alerts", { preHandler: [requireRole("CUSTOMER")] }, async (request) => {
     const userId = request.user.userId;
-    const [user, settings] = await Promise.all([
-      prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { pushEnabled: true, preferredLocale: true } }),
-      getSettings(),
-    ]);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { pushEnabled: true } });
     if (!user.pushEnabled) return { items: [] };
-    const quiet = isQuiet(settings.quietFrom, settings.quietTo);
-    const fresh = await prisma.notification.findMany({
-      where: {
-        userId,
-        alertedAt: null,
-        readAt: null,
-        createdAt: { gt: new Date(Date.now() - DAY) },
-        // At night only what cannot wait: help on the road, an appointment soon, a time the owner chose.
-        ...(quiet
-          ? { OR: [{ priority: 1 }, { type: { in: ["ROADSIDE_UPDATED", "BOOKING_REMINDER", "PERSONAL_REMINDER"] } }] }
-          : { priority: { lte: 3 } }),
-      },
-      orderBy: { createdAt: "asc" },
-      take: 5,
-    });
+    const fresh = await prisma.notification.findMany({ where: { userId, ...(await alertable()) }, orderBy: { createdAt: "asc" }, take: 5 });
     const items = [];
     for (const n of fresh) {
-      const taken = await prisma.notification.updateMany({ where: { id: n.id, alertedAt: null }, data: { alertedAt: new Date() } });
-      if (taken.count) items.push({ id: n.id, type: n.type, priority: n.priority, title: n.title, titleAr: n.titleAr, body: n.body, bodyAr: n.bodyAr, deepLink: n.deepLink });
+      if (await claimAlert(n.id)) items.push({ id: n.id, type: n.type, priority: n.priority, title: n.title, titleAr: n.titleAr, body: n.body, bodyAr: n.bodyAr, deepLink: n.deepLink });
     }
     return { items };
   });

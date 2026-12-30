@@ -39,11 +39,14 @@ model User {
 }
 
 model DeviceToken {
-  id        String   @id @default(cuid())
-  userId    String
-  token     String   @unique
-  platform  String // ios | android | web
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  userId         String
+  token          String   @unique
+  platform       String // ios | android | web
+  locale         String   @default("en") // the language this phone shows
+  // The User.tokenVersion it was registered with. Signing out everywhere stops its alerts too.
+  sessionVersion Int      @default(0)
+  updatedAt      DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

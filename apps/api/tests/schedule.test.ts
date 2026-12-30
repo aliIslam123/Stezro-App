@@ -1,7 +1,9 @@
+import crypto from "node:crypto";
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "../src/app.js";
+import { createNotification } from "../src/lib/audit.js";
 import { prisma } from "../src/lib/prisma.js";
 import { localStamp, occurrenceDate, toUtc } from "../src/lib/clock.js";
 import { DAY, syncPulse } from "../src/lib/ownership.js";
@@ -219,6 +221,68 @@ describe("Calendar, Pulse and notifications", () => {
     const alerts = (await call("me", "POST", "/notifications/alerts")).body.items;
     const again = (await call("me", "POST", "/notifications/alerts")).body.items;
     assert.equal(alerts.some((a: { id: string }) => again.some((b: { id: string }) => b.id === a.id)), false, "a phone alert is handed over once");
+  });
+
+  it("pushes a new message to the phone at once, in its language, and only while that session lives", async () => {
+    const { privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+    process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({
+      project_id: "test-project",
+      client_email: "push@test-project",
+      private_key: privateKey.export({ type: "pkcs8", format: "pem" }),
+    });
+    const realFetch = globalThis.fetch;
+    let answer = () => new Response("{}");
+    const pushed: { token: string; notification: { title: string }; data: { id: string; deepLink?: string } }[] = [];
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      if (String(url).includes("oauth2")) return new Response(JSON.stringify({ access_token: "t", expires_in: 3600 }));
+      pushed.push(JSON.parse(String(init.body)).message);
+      return answer();
+    }) as typeof fetch;
+    const phone = `phone-token-${run}`;
+    const link = () => call("me", "POST", "/auth/device-token", { token: phone, platform: "android", locale: "ar" });
+    // Urgent, so the test also passes at night.
+    const send = (id: string) =>
+      createNotification({ id: `${id}_${run}`, userId: me.userId, type: "TEST", priority: 1, title: "Hello", titleAr: "أهلا", body: "b", deepLink: "/pulse" });
+    const got = (id: string) => pushed.filter((p) => p.token === phone && p.data.id === `${id}_${run}`);
+    const alerted = async (id: string) => (await prisma.notification.findUniqueOrThrow({ where: { id: `${id}_${run}` } })).alertedAt !== null;
+    try {
+      assert.equal((await link()).status, 200);
+      await send("push_a");
+      assert.deepEqual([got("push_a").length, got("push_a")[0].notification.title, got("push_a")[0].data.deepLink], [1, "أهلا", "/pulse"]);
+      const polled = (await call("me", "POST", "/notifications/alerts")).body.items;
+      assert.equal(polled.some((n: { id: string }) => n.id === `push_a_${run}`), false, "not shown a second time");
+
+      // Firebase is down: the message is kept, waits, and goes out with the next turn of the clock.
+      answer = () => new Response("down", { status: 503 });
+      await send("push_b");
+      assert.equal(await alerted("push_b"), false);
+      answer = () => new Response("{}");
+      await tick();
+      assert.deepEqual([got("push_b").length, await alerted("push_b")], [2, true]);
+
+      // The session ended everywhere: this phone hears nothing more.
+      await prisma.user.update({ where: { id: me.userId }, data: { tokenVersion: { increment: 1 } } });
+      await send("push_c");
+      assert.equal(got("push_c").length, 0);
+      await prisma.user.update({ where: { id: me.userId }, data: { tokenVersion: { decrement: 1 } } });
+
+      // The app was removed from the phone.
+      answer = () => new Response('{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}', { status: 404 });
+      await send("push_d");
+      assert.equal(await prisma.deviceToken.count({ where: { token: phone } }), 0);
+
+      // The owner turned phone alerts off.
+      answer = () => new Response("{}");
+      await link();
+      await prisma.user.update({ where: { id: me.userId }, data: { pushEnabled: false } });
+      await send("push_e");
+      assert.equal(got("push_e").length, 0);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.FIREBASE_SERVICE_ACCOUNT;
+      await prisma.user.update({ where: { id: me.userId }, data: { pushEnabled: true } });
+      await prisma.deviceToken.deleteMany({ where: { token: phone } });
+    }
   });
 
   it("answers the clock only with the secret", async () => {

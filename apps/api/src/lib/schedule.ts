@@ -1,8 +1,9 @@
 import type { Prisma, ScheduledNotification } from "@prisma/client";
 import { prisma } from "./prisma.js";
 import { createNotification, type Priority } from "./audit.js";
-import { CAIRO, MINUTE, localStamp, occurrenceDate, toUtc } from "./clock.js";
+import { MINUTE, isQuiet, localStamp, occurrenceDate, toUtc } from "./clock.js";
 import { DAY, syncPulse } from "./ownership.js";
+import { pushWaiting } from "./push.js";
 import { getSettings } from "./settings.js";
 
 const MAX_ATTEMPTS = 5;
@@ -189,7 +190,12 @@ async function sendMessage(job: ScheduledNotification): Promise<string | null> {
   const { audience, userId, make, ...content } = JSON.parse(job.payload) as MessagePayload;
   const users = await messageAudience({ audience, userId, make });
   if (users.length === 0) return "Nobody matches this audience any more";
-  for (const u of users) await createNotification({ ...content, id: `msg_${job.id}_${u.id}`, userId: u.id, type: "STERZO_MESSAGE" });
+  // A few at a time, so a message to everybody still finishes in one run.
+  for (let i = 0; i < users.length; i += 10) {
+    await Promise.all(
+      users.slice(i, i + 10).map((u) => createNotification({ ...content, id: `msg_${job.id}_${u.id}`, userId: u.id, type: "STERZO_MESSAGE" })),
+    );
+  }
   await prisma.scheduledNotification.update({ where: { id: job.id }, data: { recipients: users.length } });
   return null;
 }
@@ -256,6 +262,7 @@ export async function tick(now = new Date()) {
       pulseError = String((e as Error).message).slice(0, 300);
     }
   }
+  await pushWaiting();
   const run = { at: now.toISOString(), sent: result.SENT ?? 0, problems: (result.FAILED ?? 0) + (result.RETRY ?? 0), vehicles: vehicles.length, error: pulseError };
   const value = JSON.stringify(run);
   await prisma.appSetting.upsert({ where: { key: "scheduler.last" }, update: { value }, create: { key: "scheduler.last", value } });
@@ -267,11 +274,4 @@ export async function lastRun(): Promise<{ at: string; error: string | null } | 
   return row ? JSON.parse(row.value) : null;
 }
 
-/** Ordinary phone alerts wait for the morning; urgent ones and times the owner chose do not. */
-export function isQuiet(from: string, to: string, now = new Date()): boolean {
-  const time = localStamp(now, CAIRO).slice(11);
-  if (from === to) return false;
-  return from < to ? time >= from && time < to : time >= from || time < to;
-}
-
-export { DAY };
+export { DAY, isQuiet };

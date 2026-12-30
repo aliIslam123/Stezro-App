@@ -12,7 +12,8 @@
     "api:test": "npm --prefix apps/api test",
     "admin:dev": "npm --prefix apps/admin run dev",
     "partner:dev": "npm --prefix apps/partner run dev",
-    "sync:ui": "node scripts/sync-ui.mjs"
+    "sync:ui": "node scripts/sync-ui.mjs",
+    "push:connect": "node scripts/connect-firebase.mjs"
   },
   "devDependencies": {
     "embedded-postgres": "16.16.0-beta.19"

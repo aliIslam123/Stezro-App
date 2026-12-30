@@ -53,6 +53,7 @@ class SessionNotifier extends StateNotifier<Session> {
     state = const Session(SessionStatus.starting);
     await _api.loadToken();
     if (!_api.hasToken) {
+      unawaited(stopAlerts());
       await opening;
       state = const Session(SessionStatus.signedOut);
       return;
@@ -89,6 +90,8 @@ class SessionNotifier extends StateNotifier<Session> {
   Future<void> changePassword(String current, String next) async {
     final res = await _api.post('/auth/change-password', {'currentPassword': current, 'newPassword': next});
     await _api.setToken(res['token'] as String);
+    // The old session, and the alerts that belonged to it, just ended.
+    unawaited(linkPhone(_api, _ref.read(localeProvider).languageCode));
     await refreshUser();
   }
 

@@ -36,10 +36,30 @@ class _HomeTabsState extends ConsumerState<HomeTabs> with WidgetsBindingObserver
     WidgetsBinding.instance.addObserver(this);
     _startTimer();
     final router = ref.read(routerProvider);
-    WidgetsBinding.instance.addPostFrameCallback((_) => startAlerts((link) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _link();
+      startAlerts(
+        onTap: (link) {
           final to = safeLink(link) ?? '/notifications';
           tabs.contains(to) ? router.go(to) : router.push(to);
-        }));
+        },
+        onMessage: _show,
+        onNewToken: _link,
+      );
+    });
+    ref.listenManual(localeProvider, (_, __) => _link());
+  }
+
+  void _link() {
+    if (mounted) linkPhone(ref.read(apiProvider), ref.read(localeProvider).languageCode);
+  }
+
+  void _show(Map message) {
+    if (!mounted) return;
+    final router = ref.read(routerProvider);
+    final overlay = router.routerDelegate.navigatorKey.currentState?.overlay;
+    if (overlay != null) showBanner(overlay, message, (link) => tabs.contains(link) ? router.go(link) : router.push(link));
+    ref.invalidate(dataProvider);
   }
 
   void _startTimer() {
@@ -53,12 +73,9 @@ class _HomeTabsState extends ConsumerState<HomeTabs> with WidgetsBindingObserver
     try {
       final items = ((await ref.read(apiProvider).post('/notifications/alerts'))['items'] as List).cast<Map>();
       if (items.isEmpty || !mounted) return;
-      final router = ref.read(routerProvider);
-      final overlay = router.routerDelegate.navigatorKey.currentState?.overlay;
       // The most urgent one is shown; the rest wait in the inbox.
       items.sort((a, b) => (a['priority'] as int).compareTo(b['priority'] as int));
-      if (overlay != null) showBanner(overlay, items.first, (link) => tabs.contains(link) ? router.go(link) : router.push(link));
-      ref.invalidate(dataProvider);
+      _show(items.first);
     } catch (_) {
       // Tried again at the next turn.
     }

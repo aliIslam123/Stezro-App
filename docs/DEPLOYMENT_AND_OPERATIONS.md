@@ -55,12 +55,12 @@ temporary password with `POST /api/v1/admin/users/:userId/reset-password`.
 ## 4. Production Deployment Checklist
 1. Set `NODE_ENV=production` and provision customer email/password credentials securely.
 2. Configure `DATABASE_URL` to managed PostgreSQL with automated daily snapshots.
-3. Configure `FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY` for mobile push notifications.
+3. Set `FIREBASE_SERVICE_ACCOUNT` (the whole key file of Firebase project `srezro-app`) for instant phone alerts: download the key, then `npm run push:connect`.
 4. Generate 64-character random secrets for `JWT_SECRET` and `SIGNED_URL_SECRET`.
 5. Enable HTTPS/TLS termination and restrict `CORS_ORIGINS` to production Admin & Partner domains.
 6. Run `flutter build apk --release --dart-define=API_URL=https://api.sterzo.eg/api/v1` and `flutter build ipa --release`.
 
 ## 5. Known Limitations / V1 Scope
 - **Local Dev Database**: Uses SQLite (`dev.db`) locally because PostgreSQL is not installed on this workstation; switching `provider = "postgresql"` in `schema.prisma` deploys to PostgreSQL.
-- **External SMS / FCM**: Abstracted behind `SmsProvider` and `DeviceToken` interfaces; requires production Egyptian SMS gateway & Firebase credentials.
+- **Phone alerts**: Firebase on Android (`apps/api/src/lib/push.ts`). iPhone needs an Apple developer account.
 - **Payment Gateway**: V1 settles payments directly between customer and partner (`Price Upon Inspection` / `Quotation Provided` / `Customer Approved`).
